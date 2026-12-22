@@ -117,18 +117,18 @@
 <div id="youtubeUploadModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="youtubeModalTitle">
   <div class="modal-card">
     <button type="button" class="modal-close" id="closeYoutubeModal" aria-label="Tutup">×</button>
-    <div class="eyebrow">YOUTUBE PUBLISHING</div>
+    <div class="eyebrow">YOUTUBE INSTRUMENT</div>
     <h2 id="youtubeModalTitle">Buat Instrumen YouTube</h2>
-    <p class="muted">Unggah video jadi dari Google Drive ke channel YouTube yang terhubung.</p>
-    <form id="youtubeUploadForm">
-      <label class="field-label">Judul video<input id="youtubeVideoTitle" maxlength="100" required></label>
+    <p class="muted" id="youtubeModalDescription">Simpan metadata dan jadwal tayang terlebih dahulu. Video tidak langsung diunggah.</p>
+    <form id="youtubeInstrumentForm">
+      <label class="field-label">Judul YouTube<input id="youtubeVideoTitle" maxlength="100" required></label>
       <label class="field-label">Deskripsi<textarea id="youtubeVideoDescription" rows="5" maxlength="5000" placeholder="Deskripsi video..."></textarea></label>
-      <label class="field-label">Privasi
-        <select id="youtubePrivacy"><option value="private">Pribadi (Private)</option><option value="unlisted">Tidak publik (Unlisted)</option><option value="public">Publik (Public)</option></select>
-      </label>
+      <label class="field-label">Tag YouTube<input id="youtubeVideoTags" maxlength="500" placeholder="instrumental, relaxing music, background music"><small class="muted">Pisahkan setiap tag dengan koma.</small></label>
+      <label class="field-label">Tanggal dan jam tayang di YouTube<input id="youtubeScheduledAt" type="datetime-local" required></label>
+      <div class="notice">Kretek hanya mengirim video dan jadwal ke YouTube setelah tombol Upload ke YouTube ditekan. YouTube yang akan menayangkan video sesuai jadwal.</div>
       <div class="upload-progress-wrap hidden" id="youtubeUploadProgressWrap"><div class="upload-progress"><i id="youtubeUploadProgressBar"></i></div><small id="youtubeUploadProgressText">0%</small></div>
       <div id="youtubeUploadMessage" class="message"></div>
-      <div class="modal-actions"><button type="button" class="ghost" id="cancelYoutubeUpload">Batal</button><button type="submit" class="primary" id="startYoutubeUpload">Unggah ke YouTube →</button></div>
+      <div class="modal-actions"><button type="button" class="ghost" id="cancelYoutubeUpload">Batal</button><button type="submit" class="primary" id="saveYoutubeInstrument">Simpan Instrumen</button><button type="button" class="primary" id="startYoutubeUpload" style="display:none">Upload ke YouTube →</button></div>
     </form>
   </div>
 </div>
