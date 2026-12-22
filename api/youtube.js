@@ -174,7 +174,7 @@ module.exports = async function handler(req, res) {
     return json(res, 503, { error: "Konfigurasi koneksi YouTube belum lengkap." });
   }
   try {
-    if (action === "callback" && req.method === "GET") return callback(req, res);
+    if (req.method === "GET" && (req.query.code || req.query.error)) return callback(req, res);
     if (action === "status") return await status(req, res);
     if (action === "start") return await start(req, res);
     if (action === "disconnect") return await disconnect(req, res);
