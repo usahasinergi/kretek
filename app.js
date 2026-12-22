@@ -189,7 +189,20 @@ async function loadYoutubeInstruments(){
   if(error){console.warn("Instrumen YouTube belum dapat dimuat:",error.message);youtubeInstruments={};return;}
   youtubeInstruments=Object.fromEntries((data||[]).map(item=>[item.job_id,item]));
 }
-let activeYoutubeJobId=null;
+async function convertYoutubeThumbnail(file){
+  if(!["image/jpeg","image/png","image/webp"].includes(file.type))throw new Error("Thumbnail harus JPG, PNG, atau WEBP.");
+  const image=new Image(),url=URL.createObjectURL(file);
+  try{
+    await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=()=>reject(new Error("Gambar thumbnail tidak dapat dibaca."));image.src=url;});
+    const canvas=document.createElement("canvas");canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;
+    const ctx=canvas.getContext("2d");ctx.drawImage(image,0,0);
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",0.92));
+    if(!blob)throw new Error("Thumbnail gagal diproses.");
+    if(blob.size>2*1024*1024)throw new Error("Ukuran thumbnail YouTube maksimal 2 MB.");
+    return new File([blob],file.name.replace(/\.[^.]+$/,"")+".jpg",{type:"image/jpeg"});
+  }finally{URL.revokeObjectURL(url);}
+}
+let activeYoutubeJobId=null, youtubeThumbnailPath="";
 function toLocalDateTime(value){
   const date=value?new Date(value):new Date(Date.now()+24*60*60*1000);
   return new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString().slice(0,16);
@@ -214,6 +227,11 @@ function openYoutubeModal(jobId){
   $("youtubeVideoDescription").value=instrument?.description||("Video instrumental: "+(job.title||"")+"\n\nMusik instrumental untuk menemani aktivitas dan relaksasi.");
   $("youtubeVideoTags").value=(instrument?.tags||[]).join(", ");
   $("youtubeScheduledAt").value=toLocalDateTime(instrument?.scheduled_at);
+  youtubeThumbnailPath=instrument?.thumbnail_path||job.thumbnail_path||"";
+  $("youtubeThumbnailFile").value="";
+  $("youtubeThumbnailPreview").removeAttribute("src");
+  $("youtubeThumbnailLabel").textContent="Memuat thumbnail...";
+  loadFinishedThumbnail({...job,thumbnail_path:youtubeThumbnailPath},(await client.auth.getSession()).data.session?.access_token||"").then(url=>{if(url){$("youtubeThumbnailPreview").src=url;$("youtubeThumbnailLabel").textContent="Thumbnail yang akan dikirim ke YouTube";}else{$("youtubeThumbnailLabel").textContent="Thumbnail belum tersedia";}});
   $("youtubeUploadMessage").textContent="";
   $("youtubeUploadProgressWrap").classList.add("hidden");
   $("youtubeUploadProgressBar").style.width="0%";
@@ -231,6 +249,7 @@ function closeYoutubeModal(){
 $("closeYoutubeModal").addEventListener("click",closeYoutubeModal);
 $("cancelYoutubeUpload").addEventListener("click",closeYoutubeModal);
 $("youtubeUploadModal").addEventListener("click",event=>{if(event.target===$("youtubeUploadModal"))closeYoutubeModal()});
+$("youtubeThumbnailFile").addEventListener("change",()=>{const file=$("youtubeThumbnailFile").files[0];if(!file)return;if(!file.type.startsWith("image/")){toast("Pilih file gambar untuk thumbnail.");return;}const url=URL.createObjectURL(file);$("youtubeThumbnailPreview").src=url;$("youtubeThumbnailLabel").textContent=file.name+" · thumbnail pengganti";});
 $("finishedGrid").addEventListener("click",event=>{
   const editButton=event.target.closest("[data-youtube-job]");
   const uploadButton=event.target.closest("[data-youtube-upload]");
@@ -256,7 +275,10 @@ $("youtubeInstrumentForm").addEventListener("submit",async event=>{
   }
   button.disabled=true;button.textContent="Menyimpan...";
   try{
-    const payload={user_id:currentUser.id,job_id:activeYoutubeJobId,title,description,tags,scheduled_at:scheduledAt.toISOString(),status:"draft",updated_at:new Date().toISOString()};
+    const selectedThumbnail=$("youtubeThumbnailFile").files[0];
+    if(selectedThumbnail){const converted=await convertYoutubeThumbnail(selectedThumbnail);youtubeThumbnailPath=await uploadFile(converted,"thumbnail","thumbnail YouTube");}
+    if(!youtubeThumbnailPath)throw new Error("Thumbnail belum tersedia. Pilih gambar thumbnail terlebih dahulu.");
+    const payload={user_id:currentUser.id,job_id:activeYoutubeJobId,title,description,tags,thumbnail_path:youtubeThumbnailPath,scheduled_at:scheduledAt.toISOString(),status:"draft",updated_at:new Date().toISOString()};
     const {data,error}=await client.from("youtube_instruments").upsert(payload,{onConflict:"user_id,job_id"}).select("*").single();
     if(error)throw error;
     youtubeInstruments[activeYoutubeJobId]=data;
@@ -276,7 +298,10 @@ $("startYoutubeUpload").addEventListener("click",async()=>{
     const tags=[...new Set($("youtubeVideoTags").value.split(",").map(tag=>tag.trim()).filter(Boolean))].slice(0,30);
     const schedule=new Date($("youtubeScheduledAt").value);
     if(!title||Number.isNaN(schedule.getTime())||schedule.getTime()<=Date.now())throw new Error("Lengkapi judul dan jadwal tayang pada waktu mendatang.");
-    const {data:instrument,error:saveError}=await client.from("youtube_instruments").upsert({user_id:currentUser.id,job_id:activeYoutubeJobId,title,description,tags,scheduled_at:schedule.toISOString(),status:"draft",updated_at:new Date().toISOString()},{onConflict:"user_id,job_id"}).select("*").single();
+    const selectedThumbnail=$("youtubeThumbnailFile").files[0];
+    if(selectedThumbnail){const converted=await convertYoutubeThumbnail(selectedThumbnail);youtubeThumbnailPath=await uploadFile(converted,"thumbnail","thumbnail YouTube");}
+    if(!youtubeThumbnailPath)throw new Error("Thumbnail belum tersedia. Pilih gambar thumbnail terlebih dahulu.");
+    const {data:instrument,error:saveError}=await client.from("youtube_instruments").upsert({user_id:currentUser.id,job_id:activeYoutubeJobId,title,description,tags,thumbnail_path:youtubeThumbnailPath,scheduled_at:schedule.toISOString(),status:"draft",updated_at:new Date().toISOString()},{onConflict:"user_id,job_id"}).select("*").single();
     if(saveError)throw saveError;
     youtubeInstruments[activeYoutubeJobId]=instrument;
     message.textContent="Membuat sesi upload terjadwal di YouTube...";
