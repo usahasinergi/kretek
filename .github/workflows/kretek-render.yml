@@ -40,6 +40,7 @@ jobs:
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
           KRETEK_SERVER_SECRET: ${{ secrets.KRETEK_SERVER_SECRET }}
+          WORKER_ID: github-actions-${{ github.run_id }}
           FFMPEG_PRESET: veryfast
           FFMPEG_CRF: "23"
           POLL_MS: "5000"
