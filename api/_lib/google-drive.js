@@ -71,7 +71,6 @@ async function supabaseRest(path, options = {}) {
     ...options,
     headers: {
       apikey: SECRET_KEY,
-      Authorization: "Bearer " + SECRET_KEY,
       "Content-Type": "application/json",
       ...(options.headers || {})
     }
