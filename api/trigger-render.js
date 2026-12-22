@@ -1,4 +1,4 @@
-const { json, requireUser } = require("./_lib/google-drive");
+const { json, requireUser, supabaseRest } = require("./_lib/google-drive");
 
 module.exports = async function handler(req, res) {
   if (req.method !== "POST") return json(res, 405, { error: "Method tidak diizinkan." });
@@ -10,6 +10,8 @@ module.exports = async function handler(req, res) {
     if (typeof jobId !== "string" || !/^[0-9a-f-]{36}$/i.test(jobId)) {
       return json(res, 400, { error: "ID pekerjaan tidak valid." });
     }
+    const jobs = await supabaseRest("render_jobs?select=id&id=eq." + encodeURIComponent(jobId) + "&user_id=eq." + encodeURIComponent(user.id) + "&status=eq.queued");
+    if (!jobs?.length) return json(res, 404, { error: "Pekerjaan antrean tidak ditemukan untuk akun ini." });
 
     const response = await fetch("https://api.github.com/repos/usahasinergi/kretek/actions/workflows/kretek-render.yml/dispatches", {
       method: "POST",
