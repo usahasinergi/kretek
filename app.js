@@ -291,6 +291,10 @@ $("startYoutubeUpload").addEventListener("click",async()=>{
     await loadYoutubeInstruments();renderJobs();
   }catch(error){
     message.textContent=error.message||"Upload YouTube gagal.";
+    try{
+      await client.from("youtube_instruments").update({status:"failed",updated_at:new Date().toISOString()}).eq("user_id",currentUser.id).eq("job_id",activeYoutubeJobId);
+      await loadYoutubeInstruments();renderJobs();
+    }catch(updateError){console.warn("Status instrumen gagal diperbarui:",updateError);}
     saveButton.disabled=false;button.disabled=false;button.textContent="Coba lagi";
   }
 });
