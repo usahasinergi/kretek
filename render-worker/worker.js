@@ -122,10 +122,10 @@ async function processJob(job) {
     let audioPaths;
     try { const parsed = JSON.parse(job.audio_path); audioPaths = Array.isArray(parsed) ? parsed : [job.audio_path]; }
     catch { audioPaths = [job.audio_path]; }
-    if (!audioPaths.length || audioPaths.length > 5 || audioPaths.some(path => typeof path !== "string" || !path)) throw new Error("Daftar MP3 tidak valid (maksimal 5 file).");
+    if (!audioPaths.length || audioPaths.length > 5 || audioPaths.some(path => typeof path !== "string" || !path)) throw new Error("Daftar file musik tidak valid (maksimal 5 file).");
     const needsDrive = [...audioPaths, job.background_path, job.thumbnail_path].some(path => path?.startsWith("gdrive:"));
     const drive = needsDrive ? await getDriveAuth(job.user_id) : null;
-    const audioFiles = audioPaths.map((_, i) => join(dir, "audio-" + (i + 1) + ".mp3"));
+    const audioFiles = audioPaths.map((_, i) => join(dir, "audio-" + (i + 1) + ".audio"));
     await Promise.all([
       ...audioPaths.map((path, i) => download(path, audioFiles[i], drive?.accessToken)),
       download(job.background_path, background, drive?.accessToken),
