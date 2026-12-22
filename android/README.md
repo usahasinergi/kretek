@@ -11,3 +11,5 @@ The GitHub Pages site must be enabled before the APK can load the production URL
 `https://usahasinergi.github.io/kretek/`
 
 After the first successful Actions run, download the `kretek-android-debug` artifact from the workflow run to install the debug APK.
+
+APK build workflow is configured in GitHub Actions; open Actions → Build Kretek Android APK to inspect the latest build.
