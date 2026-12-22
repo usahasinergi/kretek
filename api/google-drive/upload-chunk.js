@@ -2,8 +2,8 @@ const { json, configOk, requireUser } = require("../_lib/google-drive");
 
 module.exports.config = { api: { bodyParser: false } };
 
-module.exports = async function handler(req, res) {
-  if (req.method !== "PUT") return json(res, 405, { error: "Method tidak diizitiert." });
+async function handler(req, res) {
+  if (req.method !== "PUT") return json(res, 405, { error: "Method tidak diizinkan." });
   if (!configOk()) return json(res, 503, { error: "Konfigurasi Google Drive belum lengkap." });
   try {
     await requireUser(req);
@@ -47,3 +47,6 @@ module.exports = async function handler(req, res) {
     return json(res, error.statusCode || 500, { error: error.message || "Upload melalui server gagal." });
   }
 };
+
+module.exports = handler;
+module.exports.config = { api: { bodyParser: false } };
