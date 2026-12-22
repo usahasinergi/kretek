@@ -8,7 +8,7 @@ const fmtDate = (value) => new Date(value).toLocaleString("id-ID",{dateStyle:"me
 const fmtDuration = (seconds) => { if(!seconds) return "—"; const h=Math.floor(seconds/3600),m=Math.floor(seconds%3600/60); return h ? h+"j "+m+"m" : m+" menit"; };
 function toast(message){const el=$("toast");el.textContent=message;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2800)}
 function setAuthMessage(message,isError=false){$("authMessage").textContent=message;$("authMessage").style.color=isError?"#f18a8a":"#f0c58b"}
-function showApp(user){currentUser=user;$("authView").classList.add("hidden");$("appView").classList.remove("hidden");$("userEmail").textContent=user.email;$("settingsEmail").textContent=user.email;$("userAvatar").textContent=(user.email||"K").slice(0,1).toUpperCase();loadJobs();loadDriveStatus()}
+function showApp(user){currentUser=user;$("authView").classList.add("hidden");$("appView").classList.remove("hidden");$("userEmail").textContent=user.email;$("settingsEmail").textContent=user.email;$("userAvatar").textContent=(user.email||"K").slice(0,1).toUpperCase();loadJobs();loadDriveStatus();loadYoutubeStatus()}
 function showAuth(){$("appView").classList.add("hidden");$("authView").classList.remove("hidden")}
 $("authToggle").addEventListener("click",()=>{signupMode=!signupMode;$("authSubmit").textContent=signupMode?"Buat Akun":"Masuk";$("authToggle").textContent=signupMode?"Sudah punya akun? Masuk":"Belum punya akun? Daftar";$("authPassword").autocomplete=signupMode?"new-password":"current-password";setAuthMessage("")});
 $("authForm").addEventListener("submit",async(e)=>{e.preventDefault();const email=$("authEmail").value.trim(),password=$("authPassword").value;$("authSubmit").disabled=true;try{const result=signupMode?await client.auth.signUp({email,password}):await client.auth.signInWithPassword({email,password});if(result.error)throw result.error;if(signupMode&&!result.data.session){setAuthMessage("Akun dibuat. Periksa email untuk konfirmasi sebelum masuk.");}else if(result.data.user)showApp(result.data.user)}catch(err){setAuthMessage(err.message||"Tidak dapat memproses akun.",true)}finally{$("authSubmit").disabled=false}});
@@ -61,7 +61,7 @@ function renderJobs(){
   grid.innerHTML=finished.map(j=>{
     const outputUrl=j.output_path?.startsWith("gdrive:")?"https://drive.google.com/file/d/"+encodeURIComponent(j.output_path.slice(7))+"/view":"";
     const date=fmtDate(j.completed_at||j.updated_at||j.created_at);
-    return `<article class="finished-card" data-finished-id="${escapeHtml(j.id)}"><div class="finished-cover"><div class="finished-cover-placeholder"><span>▶</span><small>KRETEK STUDIO</small></div><span class="finished-state"><i></i> SELESAI</span><span class="finished-duration">${j.duration_hours} JAM</span></div><div class="finished-info"><div class="eyebrow">VIDEO INSTRUMENTAL</div><h3>${escapeHtml(j.title)}</h3><div class="finished-meta"><span>◷ ${j.duration_hours} jam</span><span>▦ ${date}</span></div><div class="finished-actions">${outputUrl?`<a class="finished-open" href="${outputUrl}" target="_blank" rel="noopener"><span>▶</span> Buka video <b>↗</b></a>`:'<span class="finished-unavailable">Link video belum tersedia</span>'}</div></div></article>`;
+    return `<article class="finished-card" data-finished-id="${escapeHtml(j.id)}"><div class="finished-cover"><div class="finished-cover-placeholder"><span>▶</span><small>KRETEK STUDIO</small></div><span class="finished-state"><i></i> SELESAI</span><span class="finished-duration">${j.duration_hours} JAM</span></div><div class="finished-info"><div class="eyebrow">VIDEO INSTRUMENTAL</div><h3>${escapeHtml(j.title)}</h3><div class="finished-meta"><span>◷ ${j.duration_hours} jam</span><span>▦ ${date}</span></div><div class="finished-actions">${outputUrl?`<a class="finished-open" href="${outputUrl}" target="_blank" rel="noopener"><span>▶</span> Buka video <b>↗</b></a>`:'<span class="finished-unavailable">Link video belum tersedia</span>'}<button type="button" class="finished-youtube-btn" data-youtube-job="${escapeHtml(j.id)}">▶ Buat Instrumen YouTube</button></div></div></article>`;
   }).join("");
   (async()=>{
     let accessToken="";
@@ -131,6 +131,121 @@ try{const [audioDurations,videoSeconds]=await Promise.all([Promise.all(audios.ma
 const audioPaths=[];for(let i=0;i<audios.length;i++){audioPaths.push(await uploadFile(audios[i],"audio","musik "+(i+1)+" dari "+audios.length));}const thumbPath=await uploadFile(thumb,"thumbnail","thumbnail");const videoPath=await uploadFile(video,"background","video latar");message.textContent="Semua bahan berhasil dikonfirmasi Google Drive. Menyimpan pekerjaan ke antrean...";const title=$("projectTitle").value.trim()||audios[0].name.replace(/\.[^.]+$/,"");const {data:createdJob,error}=await client.from("render_jobs").insert({user_id:currentUser.id,title,audio_path:JSON.stringify(audioPaths),thumbnail_path:thumbPath,background_path:videoPath,duration_hours:duration,audio_duration_seconds:Math.round(audioSeconds),status:"queued"}).select("id").single();if(error)throw error;message.textContent="Pekerjaan tersimpan. Memanggil mesin render...";const {data:{session:triggerSession}}=await client.auth.getSession();const triggerResponse=await fetch("/api/trigger-render",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+triggerSession.access_token},body:JSON.stringify({jobId:createdJob.id})});const triggerResult=await triggerResponse.json().catch(()=>({}));if(!triggerResponse.ok)throw new Error("Pekerjaan sudah masuk antrean, tetapi mesin render gagal dipanggil: "+(triggerResult.error||"Periksa konfigurasi pemicu GitHub Actions."));message.textContent=audios.length+" file musik tersimpan. Mesin render langsung dipanggil.";toast("Produksi masuk antrean dan mesin render dipanggil");$("productionForm").reset();for(let i=1;i<=5;i++)$("audioMeta"+i).textContent=i===1?"Pilih file musik utama":"Tambahkan file musik (opsional)";$("thumbMeta").textContent="JPG, PNG atau WEBP";$("videoMeta").textContent="Klip pendek 6–11 detik, MP4 disarankan";await loadJobs();navigate("queue")}catch(err){message.textContent=err.message||"Gagal membuat proyek.";message.style.color="#f18a8a"}finally{button.disabled=false;button.innerHTML='Tambahkan ke Antrean <span>→</span>'}});
 (async()=>{const {data}=await client.auth.getSession();if(data.session?.user)showApp(data.session.user);else showAuth()})();
 
+
+
+// Koneksi YouTube memakai tabel, token, dan OAuth callback tersendiri dari Google Drive.
+async function youtubeApi(path,method="GET",body=null){
+  const {data:{session}}=await client.auth.getSession();
+  if(!session)throw new Error("Sesi login berakhir. Silakan masuk kembali.");
+  const headers={Authorization:"Bearer "+session.access_token};
+  if(body!==null)headers["Content-Type"]="application/json";
+  const response=await fetch(path,{method,headers,body:body===null?undefined:JSON.stringify(body)});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(data.error||"Permintaan YouTube gagal.");
+  return data;
+}
+async function loadYoutubeStatus(){
+  if(!currentUser)return;
+  showYoutubeCallbackMessage();
+  const title=$("youtubeStatusTitle"),detail=$("youtubeStatusDetail"),connect=$("connectYoutube"),disconnect=$("disconnectYoutube");
+  if(!title)return;
+  try{
+    const status=await youtubeApi("/api/youtube/status");
+    if(status.connected){
+      title.textContent="YouTube terhubung";
+      detail.textContent=(status.channelTitle||"Channel YouTube")+(status.email?" · "+status.email:"");
+      connect.textContent="Hubungkan ulang YouTube";
+      disconnect.style.display="inline-block";
+    }else{
+      title.textContent="Belum terhubung";
+      detail.textContent="Hubungkan channel YouTube untuk mengunggah video jadi.";
+      connect.textContent="Hubungkan YouTube";
+      disconnect.style.display="none";
+    }
+    $("youtubeMessage").textContent="";
+  }catch(error){
+    title.textContent="Menunggu konfigurasi";
+    detail.textContent=error.message;
+    connect.textContent="Hubungkan YouTube";
+    disconnect.style.display="none";
+  }
+}
+$("connectYoutube").addEventListener("click",async()=>{
+  const button=$("connectYoutube"),message=$("youtubeMessage");
+  button.disabled=true;button.textContent="Menghubungkan...";
+  try{const result=await youtubeApi("/api/youtube/start","POST",{});if(!result.authUrl)throw new Error("Alamat otorisasi YouTube tidak diterima.");window.location.href=result.authUrl;}
+  catch(error){message.textContent=error.message;button.disabled=false;button.textContent="Hubungkan YouTube";}
+});
+$("disconnectYoutube").addEventListener("click",async()=>{
+  if(!confirm("Putuskan koneksi YouTube dari Kretek? Koneksi Google Drive tetap aktif."))return;
+  const button=$("disconnectYoutube"),message=$("youtubeMessage");button.disabled=true;
+  try{await youtubeApi("/api/youtube/disconnect","POST",{});toast("Koneksi YouTube diputuskan. Google Drive tetap terhubung.");await loadYoutubeStatus();}
+  catch(error){message.textContent=error.message;}
+  finally{button.disabled=false;}
+});
+let activeYoutubeJobId=null;
+function openYoutubeModal(jobId){
+  const job=jobs.find(item=>item.id===jobId);
+  if(!job)return;
+  activeYoutubeJobId=jobId;
+  $("youtubeVideoTitle").value=job.title||"";
+  $("youtubeVideoDescription").value="Video instrumental: "+(job.title||"")+"\n\nMusik instrumental untuk menemani aktivitas dan relaksasi.";
+  $("youtubePrivacy").value="private";
+  $("youtubeUploadMessage").textContent="";
+  $("youtubeUploadProgressWrap").classList.add("hidden");
+  $("youtubeUploadProgressBar").style.width="0%";
+  $("startYoutubeUpload").disabled=false;
+  $("startYoutubeUpload").textContent="Unggah ke YouTube →";
+  $("youtubeUploadModal").classList.remove("hidden");
+}
+function closeYoutubeModal(){
+  $("youtubeUploadModal").classList.add("hidden");
+  activeYoutubeJobId=null;
+}
+$("closeYoutubeModal").addEventListener("click",closeYoutubeModal);
+$("cancelYoutubeUpload").addEventListener("click",closeYoutubeModal);
+$("youtubeUploadModal").addEventListener("click",event=>{if(event.target===$("youtubeUploadModal"))closeYoutubeModal()});
+$("finishedGrid").addEventListener("click",event=>{
+  const button=event.target.closest("[data-youtube-job]");
+  if(!button)return;
+  openYoutubeModal(button.dataset.youtubeJob);
+});
+$("youtubeUploadForm").addEventListener("submit",async event=>{
+  event.preventDefault();
+  if(!activeYoutubeJobId)return;
+  const button=$("startYoutubeUpload"),message=$("youtubeUploadMessage"),progressWrap=$("youtubeUploadProgressWrap");
+  button.disabled=true;button.textContent="Menyiapkan upload...";
+  progressWrap.classList.remove("hidden");message.textContent="Membuat sesi upload YouTube...";
+  try{
+    const started=await youtubeApi("/api/youtube/upload-start","POST",{
+      jobId:activeYoutubeJobId,title:$("youtubeVideoTitle").value.trim(),
+      description:$("youtubeVideoDescription").value.trim(),privacyStatus:$("youtubePrivacy").value
+    });
+    let result={completed:false,progress:0};
+    while(!result.completed){
+      result=await youtubeApi("/api/youtube/upload-chunk","POST",{sessionId:started.sessionId});
+      const pct=Math.max(0,Math.min(100,result.progress||0));
+      $("youtubeUploadProgressBar").style.width=pct+"%";
+      $("youtubeUploadProgressText").textContent=pct+"%";
+      message.textContent=result.completed?"Video berhasil diunggah ke YouTube.":"Mengunggah video ke YouTube... "+pct+"%";
+    }
+    message.innerHTML='Selesai. <a href="'+escapeHtml(result.youtubeUrl)+'" target="_blank" rel="noopener">Buka video YouTube ↗</a>';
+    button.textContent="Selesai";
+    toast("Video berhasil diunggah ke YouTube");
+    await loadYoutubeStatus();
+  }catch(error){
+    message.textContent=error.message||"Upload YouTube gagal.";
+    button.disabled=false;button.textContent="Coba lagi";
+  }
+});
+function showYoutubeCallbackMessage(){
+  const params=new URLSearchParams(window.location.search),status=params.get("youtube");
+  if(!status)return;
+  if(status==="connected")toast("Channel YouTube berhasil dihubungkan");
+  else if(status==="error")toast("Koneksi YouTube gagal: "+(params.get("reason")||"periksa konfigurasi"));
+  params.delete("youtube");params.delete("reason");
+  const query=params.toString();history.replaceState({}, "", window.location.pathname+(query?"?"+query:"")+window.location.hash);
+}
 
 async function driveApi(path,method="GET",body=null){
   const {data:{session}}=await client.auth.getSession();
