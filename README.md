@@ -1,45 +1,55 @@
 # Kretek Studio
 
-A new long-form instrumental video production workspace.
+Kretek is a private long-form instrumental video production workspace.
 
 ## Current architecture
-- Static web frontend: GitHub Pages compatible.
-- Supabase Auth: email/password accounts.
-- Supabase Database: private per-user render queue.
-- Supabase Storage: private user uploads (MP3, thumbnail, short background video).
-- Render engine: separate server/worker integration. Never put render API secrets in browser JavaScript.
-- Android app: native Android client planned to use the same Supabase project and render-job API.
+- Vercel: browser app and private serverless Google Drive OAuth/API routes.
+- Supabase Auth: email/password sign-in for the single owner.
+- Supabase Database: render queue and encrypted Google Drive connection metadata.
+- Personal Google Drive: source MP3, thumbnail, short background clip, and finished MP4.
+- Existing render machine: FFmpeg worker; no new VPS is required.
+- Android app: native client can use the same account and job records.
 
-## Supabase
-Project: `vcvqtwpwlknpxyzfjyck`
+## Google Drive folders
+The app creates and remembers these folders in the connected Google Drive:
+- `Kretek/Audio`
+- `Kretek/Thumbnail`
+- `Kretek/Video Latar`
+- `Kretek/Video Jadi`
 
-Created:
-- `public.render_jobs` with row-level security.
-- Private Storage bucket `kretek-media`, scoped by user ID.
+The browser requests a resumable upload session from Vercel, then uploads the media directly to Google Drive. OAuth refresh tokens remain encrypted in Supabase and are never sent to the browser.
 
-Frontend uses the Supabase publishable key. This key is intended for public clients; RLS protects user data. Never add a service-role/secret key to this repository.
+## Vercel environment variables
+Set these server-side variables for Production, Preview, and Development:
+- `GOOGLE_CLIENT_ID`
+- `GOOGLE_CLIENT_SECRET`
+- `GOOGLE_REDIRECT_URI` = `https://kretek.vercel.app/api/google-drive/callback`
+- `SUPABASE_URL`
+- `SUPABASE_PUBLISHABLE_KEY`
+- `SUPABASE_SECRET_KEY`
+- `KRETEK_SERVER_SECRET` (at least 32 characters)
 
-## Publish website with GitHub Pages
-1. Open repository Settings → Pages.
-2. Under Build and deployment, choose Deploy from a branch.
-3. Select `main` and folder `/ (root)`, then Save.
-4. Wait for GitHub Pages to publish the site.
+Never commit secret values to GitHub or expose them in browser code.
 
-## Render engine integration still required
-The frontend currently creates a secure queue record and stores source files. It does not claim to render video until a trusted server-side worker is connected.
+## Existing render machine environment
+The worker in `render-worker/` needs these environment variables on the machine/container that runs FFmpeg:
+- `SUPABASE_URL`
+- `SUPABASE_SERVICE_ROLE_KEY`
+- `GOOGLE_CLIENT_ID`
+- `GOOGLE_CLIENT_SECRET`
+- `KRETEK_SERVER_SECRET` — must be exactly the same value configured in Vercel.
+Optional:
+- `POLL_MS` (defaults to 5000)
+- `FFMPEG_PRESET` (defaults to `veryfast`)
+- `FFMPEG_CRF` (defaults to `23`)
 
-The worker should:
-1. Read queued jobs using a server-side credential kept only in worker secrets.
-2. Download the three private source assets.
-3. Loop the 6–11 second background clip and mux it with the MP3 for the selected exact duration.
-4. Encode MP4, upload the finished output to the user's private storage path.
-5. Update `render_jobs.status`, `progress`, `output_path`, `updated_at`, and `completed_at`.
-6. On failure, set `status='failed'` and a safe `error_message`.
+After setting these values, rebuild/restart the existing worker container so it reads the new environment. The worker downloads source files from Drive, loops the short background video, renders the selected duration, and uploads the finished MP4 into `Kretek/Video Jadi`.
 
-Recommended worker API contract:
-- `POST /jobs` with `job_id` (authenticated server-to-server).
-- `GET /jobs/:id` for worker status if asynchronous.
-- Worker callback updates Supabase; never expose service-role credentials to the browser.
+## Render worker
+Build from the `render-worker/` directory using its Dockerfile. The machine must have enough free disk space for the temporary render output and enough time to finish the selected duration. The worker updates `render_jobs.status`, `progress`, `output_path`, `completed_at`, and `error_message`.
 
-## Important duration behavior
-The MP3 should match the selected duration (within one minute for initial validation). The short video background is looped to cover the full audio duration. The render worker should preserve the original audio and stop video at audio end.
+## Security
+- Supabase publishable key is used only by the browser; RLS protects owner data.
+- Supabase secret/service-role keys remain server-side.
+- Google refresh tokens are encrypted with AES-256-GCM using `KRETEK_SERVER_SECRET`.
+- Never paste secret values into GitHub, screenshots, or chat.
