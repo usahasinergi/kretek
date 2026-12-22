@@ -28,23 +28,42 @@ $("queueRows").innerHTML=jobs.filter(j=>["queued","processing","failed"].include
 const finished=jobs.filter(j=>j.status==="completed");const cards=await Promise.all(finished.map(async j=>{let url="";if(j.output_path?.startsWith("gdrive:"))url="https://drive.google.com/file/d/"+encodeURIComponent(j.output_path.slice(7))+"/view";else if(j.output_path){const {data}=await client.storage.from(BUCKET).createSignedUrl(j.output_path,3600);url=data?.signedUrl||"";}return `<article class="form-panel"><div class="eyebrow">VIDEO SELESAI</div><h3>${escapeHtml(j.title)}</h3><p class="muted">${j.duration_hours} jam · ${fmtDate(j.completed_at||j.updated_at)}</p>${url?`<a class="ghost" href="${url}" target="_blank" rel="noopener">Buka / Unduh video →</a>`:"<span class='muted'>Link video belum tersedia.</span>"}</article>`}));$("finishedGrid").innerHTML=cards.join("")||'<div class="empty-card">Belum ada video selesai.</div>'}
 for(let i=1;i<=5;i++)$("audioFile"+i).addEventListener("change",()=>{const f=$("audioFile"+i).files[0];if(f)$("audioMeta"+i).textContent=f.name+" · "+(f.size/1048576).toFixed(1)+" MB"});for(const [id,input,format] of [["thumbFile","thumbMeta",f=>f.name],["videoFile","videoMeta",f=>f.name+" · "+(f.size/1048576).toFixed(1)+" MB"]])$(id).addEventListener("change",()=>{const f=$(id).files[0];if(f)$(input).textContent=format(f)});
 function getMediaDuration(file){return new Promise((resolve,reject)=>{const url=URL.createObjectURL(file),media=document.createElement(file.type.startsWith("audio")?"audio":"video");media.preload="metadata";media.onloadedmetadata=()=>{URL.revokeObjectURL(url);resolve(media.duration)};media.onerror=()=>{URL.revokeObjectURL(url);reject(new Error("Metadata file tidak dapat dibaca."))};media.src=url})}
-async function uploadFile(file,kind){
+async function uploadFile(file,kind,label){
   const folderKey=kind==="audio"?"audio":kind==="thumbnail"?"thumbnail":"background";
   const session=await driveApi("/api/google-drive/upload-session","POST",{name:file.name,mimeType:file.type||"application/octet-stream",folderKey});
-  if(!session.uploadUrl)throw new Error("Alamat upload Google Drive tidak diterima.");
+  if(!session.uploadUrl)throw new Error("Alamat upload Google Drive tidak diterima untuk "+file.name+".");
   return new Promise((resolve,reject)=>{
     const xhr=new XMLHttpRequest();
     xhr.open("PUT",session.uploadUrl);
+    xhr.timeout=180000;
     xhr.setRequestHeader("Content-Type",file.type||"application/octet-stream");
-    xhr.upload.onprogress=(event)=>{if(event.lengthComputable){const pct=Math.floor(event.loaded/event.total*100);$("productionMessage").textContent="Mengunggah "+kind+" ke Google Drive... "+pct+"%";}};
-    xhr.onerror=()=>reject(new Error("Upload ke Google Drive gagal. Periksa koneksi internet."));
-    xhr.onload=()=>{if(xhr.status<200||xhr.status>=300){reject(new Error("Google Drive menolak upload ("+xhr.status+")."));return;}try{const result=JSON.parse(xhr.responseText);if(!result.id)throw new Error("ID file tidak ditemukan.");resolve("gdrive:"+result.id);}catch(error){reject(error);}};
+    xhr.upload.onprogress=(event)=>{
+      if(event.lengthComputable){
+        const pct=Math.floor(event.loaded/event.total*100);
+        $("productionMessage").textContent="Mengunggah "+label+" ke Google Drive... "+pct+"%";
+        if(pct===100)$("productionMessage").textContent="Upload "+label+" 100%. Menunggu konfirmasi Google Drive...";
+      }
+    };
+    xhr.onerror=()=>reject(new Error("Upload "+file.name+" gagal. Periksa koneksi internet lalu coba lagi."));
+    xhr.ontimeout=()=>reject(new Error("Google Drive tidak memberi konfirmasi untuk "+file.name+" dalam 3 menit. Coba lagi."));
+    xhr.onabort=()=>reject(new Error("Upload "+file.name+" dibatalkan."));
+    xhr.onload=()=>{
+      if(xhr.status<200||xhr.status>=300){
+        let detail="";try{detail=JSON.parse(xhr.responseText).error?.message||""}catch{}
+        reject(new Error("Google Drive menolak "+file.name+" (HTTP "+xhr.status+"). "+detail));return;
+      }
+      try{
+        const result=JSON.parse(xhr.responseText);
+        if(!result.id)throw new Error("Google Drive tidak mengembalikan ID untuk "+file.name+".");
+        resolve("gdrive:"+result.id);
+      }catch(error){reject(error);}
+    };
     xhr.send(file);
   });
 }
 $("productionForm").addEventListener("submit",async(e)=>{e.preventDefault();if(!currentUser)return;const audios=Array.from({length:5},(_,i)=>$("audioFile"+(i+1)).files[0]).filter(Boolean),thumb=$("thumbFile").files[0],video=$("videoFile").files[0],duration=Number(document.querySelector('input[name="duration"]:checked').value),button=$("createJob"),message=$("productionMessage");if(!audios.length||!thumb||!video){message.textContent="Pilih minimal satu file musik, thumbnail, dan video latar.";return}if(duration===8){message.textContent="Akun harus di-upgrade untuk menggunakan durasi 8 jam. Pilih durasi maksimal 6 jam.";return}const allowedAudioExtensions=["mp3","m4a","aac","wav","flac","ogg","opus","webm"];if(audios.some(f=>{const ext=f.name.toLowerCase().split(".").pop();return !f.type.startsWith("audio/")&&!allowedAudioExtensions.includes(ext)})){message.textContent="Pilih file musik dengan format audio yang didukung.";return}if(!video.type.startsWith("video/")){message.textContent="File latar harus berupa video.";return}button.disabled=true;button.textContent="Memeriksa dan mengunggah...";message.textContent="Memeriksa file musik dan durasi klip latar...";
 try{const [audioDurations,videoSeconds]=await Promise.all([Promise.all(audios.map(getMediaDuration)),getMediaDuration(video)]);const audioSeconds=audioDurations.reduce((sum,n)=>sum+n,0);if(videoSeconds<6||videoSeconds>11)throw new Error("Durasi klip latar harus sekitar 6–11 detik.");const targetSeconds=duration*3600;message.textContent="Menyiapkan folder Google Drive...";await driveApi("/api/google-drive/folders","POST");message.textContent="Mengunggah "+audios.length+" file musik dan bahan video ke Google Drive...";
-const [audioPaths,thumbPath,videoPath]=await Promise.all([Promise.all(audios.map(file=>uploadFile(file,"audio"))),uploadFile(thumb,"thumbnail"),uploadFile(video,"background")]);const title=$("projectTitle").value.trim()||audios[0].name.replace(/\.[^.]+$/,"");const {error}=await client.from("render_jobs").insert({user_id:currentUser.id,title,audio_path:JSON.stringify(audioPaths),thumbnail_path:thumbPath,background_path:videoPath,duration_hours:duration,audio_duration_seconds:Math.round(audioSeconds),status:"queued"});if(error)throw error;message.textContent=audios.length+" file musik disimpan. Musik akan digabung berurutan dan diulang sampai "+duration+" jam.";toast("Produksi ditambahkan ke antrean");$("productionForm").reset();for(let i=1;i<=5;i++)$("audioMeta"+i).textContent=i===1?"Pilih file musik utama":"Tambahkan file musik (opsional)";$("thumbMeta").textContent="JPG, PNG atau WEBP";$("videoMeta").textContent="Klip pendek 6–11 detik, MP4 disarankan";await loadJobs();navigate("queue")}catch(err){message.textContent=err.message||"Gagal membuat proyek.";message.style.color="#f18a8a"}finally{button.disabled=false;button.innerHTML='Tambahkan ke Antrean <span>→</span>'}});
+const audioPaths=[];for(let i=0;i<audios.length;i++){audioPaths.push(await uploadFile(audios[i],"audio","musik "+(i+1)+" dari "+audios.length));}const thumbPath=await uploadFile(thumb,"thumbnail","thumbnail");const videoPath=await uploadFile(video,"background","video latar");message.textContent="Semua bahan berhasil dikonfirmasi Google Drive. Menyimpan pekerjaan ke antrean...";const title=$("projectTitle").value.trim()||audios[0].name.replace(/\.[^.]+$/,"");const {error}=await client.from("render_jobs").insert({user_id:currentUser.id,title,audio_path:JSON.stringify(audioPaths),thumbnail_path:thumbPath,background_path:videoPath,duration_hours:duration,audio_duration_seconds:Math.round(audioSeconds),status:"queued"});if(error)throw error;message.textContent=audios.length+" file musik disimpan. Musik akan digabung berurutan dan diulang sampai "+duration+" jam.";toast("Produksi ditambahkan ke antrean");$("productionForm").reset();for(let i=1;i<=5;i++)$("audioMeta"+i).textContent=i===1?"Pilih file musik utama":"Tambahkan file musik (opsional)";$("thumbMeta").textContent="JPG, PNG atau WEBP";$("videoMeta").textContent="Klip pendek 6–11 detik, MP4 disarankan";await loadJobs();navigate("queue")}catch(err){message.textContent=err.message||"Gagal membuat proyek.";message.style.color="#f18a8a"}finally{button.disabled=false;button.innerHTML='Tambahkan ke Antrean <span>→</span>'}});
 (async()=>{const {data}=await client.auth.getSession();if(data.session?.user)showApp(data.session.user);else showAuth()})();
 
 
