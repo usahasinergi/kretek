@@ -31,7 +31,7 @@
 @media(max-width:700px){.finished-grid{grid-template-columns:1fr}.finished-cover{height:205px}.finished-info h3{min-height:0}}
 
 /* YouTube publishing */
-.finished-youtube-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:10px;padding:11px 14px;border:1px solid rgba(255,255,255,.13);border-radius:10px;background:rgba(255,255,255,.055);color:#f0c58b;font:600 12px inherit;cursor:pointer;transition:background .2s,border-color .2s}
+.finished-youtube-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:10px;padding:11px 14px;border:1px solid rgba(255,255,255,.13);border-radius:10px;background:rgba(255,255,255,.055);color:#f0c58b;font:600 12px "DM Sans",sans-serif;cursor:pointer;transition:background .2s,border-color .2s}
 .finished-youtube-btn:hover{background:rgba(240,197,139,.12);border-color:rgba(240,197,139,.4)}
 .modal{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(5,8,14,.78);backdrop-filter:blur(8px)}
 .modal.hidden{display:none}
