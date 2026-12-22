@@ -99,11 +99,38 @@
         <button class="ghost" id="disconnectGoogleDrive" style="display:none;margin-left:14px">Putuskan koneksi</button>
         <div id="driveMessage" class="message"></div>
       </div>
+      <div class="form-panel settings-wide" id="youtubePanel">
+        <h3>Koneksi YouTube</h3>
+        <p class="muted">Hubungkan channel YouTube secara terpisah. Koneksi ini tidak mengubah atau memutus Google Drive.</p>
+        <div class="engine-status"><i id="youtubeStatusDot"></i><div><b id="youtubeStatusTitle">Memeriksa koneksi...</b><small id="youtubeStatusDetail">Status koneksi YouTube</small></div></div>
+        <button class="primary" id="connectYoutube" style="margin-top:16px">Hubungkan YouTube</button>
+        <button class="ghost" id="disconnectYoutube" style="display:none;margin-left:14px">Putuskan YouTube</button>
+        <div id="youtubeMessage" class="message"></div>
+        <p class="muted small">YouTube menggunakan tabel koneksi dan token terenkripsi sendiri, terpisah dari Google Drive.</p>
+      </div>
       <div class="form-panel settings-wide"><h3>Koneksi mesin render</h3><p class="muted">Alamat API mesin render diatur di sisi server/Edge Function, bukan disimpan di browser.</p><div class="engine-status"><i></i><div><b id="engineStatus">Belum terhubung</b><small>Adapter render belum dipasang.</small></div></div><p class="muted small">Setelah endpoint mesin render tersedia, integrasi akan menerima file audio, thumbnail, klip latar, dan durasi target; lalu mengirim status progres kembali ke Kretek.</p></div>
       <div class="form-panel settings-wide"><h3>Akun</h3><p class="muted" id="settingsEmail">-</p><button class="ghost" id="settingsSignOut">Keluar dari akun</button></div>
     </section>
     <footer>© 2026 KRETEK STUDIO <span>Built for long-form instrumental video</span></footer>
   </main>
+</div>
+<div id="youtubeUploadModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="youtubeModalTitle">
+  <div class="modal-card">
+    <button type="button" class="modal-close" id="closeYoutubeModal" aria-label="Tutup">×</button>
+    <div class="eyebrow">YOUTUBE PUBLISHING</div>
+    <h2 id="youtubeModalTitle">Buat Instrumen YouTube</h2>
+    <p class="muted">Unggah video jadi dari Google Drive ke channel YouTube yang terhubung.</p>
+    <form id="youtubeUploadForm">
+      <label class="field-label">Judul video<input id="youtubeVideoTitle" maxlength="100" required></label>
+      <label class="field-label">Deskripsi<textarea id="youtubeVideoDescription" rows="5" maxlength="5000" placeholder="Deskripsi video..."></textarea></label>
+      <label class="field-label">Privasi
+        <select id="youtubePrivacy"><option value="private">Pribadi (Private)</option><option value="unlisted">Tidak publik (Unlisted)</option><option value="public">Publik (Public)</option></select>
+      </label>
+      <div class="upload-progress-wrap hidden" id="youtubeUploadProgressWrap"><div class="upload-progress"><i id="youtubeUploadProgressBar"></i></div><small id="youtubeUploadProgressText">0%</small></div>
+      <div id="youtubeUploadMessage" class="message"></div>
+      <div class="modal-actions"><button type="button" class="ghost" id="cancelYoutubeUpload">Batal</button><button type="submit" class="primary" id="startYoutubeUpload">Unggah ke YouTube →</button></div>
+    </form>
+  </div>
 </div>
 <div id="toast" class="toast"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4"></script><script src="https://cdn.jsdelivr.net/npm/tus-js-client@4.3.1/dist/tus.min.js"></script><script src="app.js"></script>
