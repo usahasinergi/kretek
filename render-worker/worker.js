@@ -187,24 +187,46 @@ async function processJob(job) {
     await rm(dir, { recursive: true, force: true }).catch(()=>{});
   }
 }
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function poll() {
-  if (busy || stopping) return;
+  if (busy || stopping) return false;
   busy = true;
   try {
     const { data, error } = await db.from("render_jobs").select("*").eq("status","queued").order("created_at",{ascending:true}).limit(1);
     if (error) throw error;
-    if (data?.[0]) await processJob(data[0]);
-  } catch (error) { console.error("Worker poll error:", error.message); }
-  finally { busy = false; }
+    if (data?.[0]) {
+      console.log("Found queued render job:", data[0].id);
+      await processJob(data[0]);
+      return true;
+    }
+    return false;
+  } catch (error) {
+    console.error("Worker poll error:", error.message);
+    return false;
+  } finally { busy = false; }
 }
 if (process.argv.includes("--once")) {
-  console.log("Kretek GitHub Actions worker: checking one queued render job.");
+  console.log("Kretek worker: checking one queued render job.");
   await poll();
   console.log("Kretek one-shot worker finished.");
 } else {
-  console.log("Kretek render worker started. Poll interval:", POLL_MS);
-  const timer = setInterval(poll, POLL_MS);
-  await poll();
-  process.on("SIGTERM",()=>{stopping=true;clearInterval(timer)});
-  process.on("SIGINT",()=>{stopping=true;clearInterval(timer)});
+  const idleExitMs = Number(process.env.IDLE_EXIT_MS || 350000);
+  let idleSince = Date.now();
+  let worked = false;
+  const stop = () => { stopping = true; };
+  process.on("SIGTERM", stop);
+  process.on("SIGINT", stop);
+  console.log("Kretek continuous worker started. Poll interval:", POLL_MS, "ms; idle exit:", idleExitMs, "ms.");
+  while (!stopping) {
+    const foundJob = await poll();
+    if (foundJob) {
+      worked = true;
+      idleSince = Date.now();
+    } else if (Date.now() - idleSince >= idleExitMs) {
+      console.log("No queued render jobs; worker exiting after idle period.");
+      break;
+    }
+    if (!stopping) await sleep(POLL_MS);
+  }
+  console.log("Kretek continuous worker stopped.", worked ? "At least one job was processed." : "No jobs were found.");
 }
