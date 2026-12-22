@@ -197,8 +197,14 @@ async function poll() {
   } catch (error) { console.error("Worker poll error:", error.message); }
   finally { busy = false; }
 }
-console.log("Kretek render worker started. Poll interval:", POLL_MS);
-const timer = setInterval(poll, POLL_MS);
-await poll();
-process.on("SIGTERM",()=>{stopping=true;clearInterval(timer)});
-process.on("SIGINT",()=>{stopping=true;clearInterval(timer)});
+if (process.argv.includes("--once")) {
+  console.log("Kretek GitHub Actions worker: checking one queued render job.");
+  await poll();
+  console.log("Kretek one-shot worker finished.");
+} else {
+  console.log("Kretek render worker started. Poll interval:", POLL_MS);
+  const timer = setInterval(poll, POLL_MS);
+  await poll();
+  process.on("SIGTERM",()=>{stopping=true;clearInterval(timer)});
+  process.on("SIGINT",()=>{stopping=true;clearInterval(timer)});
+}
