@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#10131c"><meta name="description" content="Kretek — studio produksi video instrumental panjang.">
+  <title>Kretek Studio</title><link rel="stylesheet" href="styles.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+<div id="authView" class="auth-shell">
+  <div class="auth-brand"><div class="brand-mark">K</div><span>KRETEK <small>VIDEO STUDIO</small></span></div>
+  <section class="auth-card">
+    <div class="eyebrow">LONG-FORM VIDEO WORKSPACE</div><h1>Selamat datang<br>di Kretek.</h1>
+    <p class="muted">Masuk untuk mulai membuat video instrumental berdurasi panjang.</p>
+    <form id="authForm">
+      <label>Email<input id="authEmail" type="email" placeholder="nama@email.com" required autocomplete="email"></label>
+      <label>Password<input id="authPassword" type="password" placeholder="Minimal 6 karakter" required minlength="6" autocomplete="current-password"></label>
+      <button class="primary full" id="authSubmit">Masuk</button>
+    </form>
+    <button class="text-button" id="authToggle">Belum punya akun? Daftar</button>
+    <div id="authMessage" class="message"></div>
+  </section>
+  <div class="auth-foot">KRETEK STUDIO · INDEPENDENT PROJECT</div>
+</div>
+<div id="appView" class="app-shell hidden">
+  <aside class="sidebar">
+    <div class="brand"><div class="brand-mark">K</div><div><b>KRETEK</b><small>VIDEO STUDIO</small></div></div>
+    <div class="side-label">WORKSPACE</div>
+    <nav id="mainNav">
+      <button class="nav-item active" data-page="dashboard"><span>◫</span> Dashboard</button>
+      <button class="nav-item" data-page="production"><span>＋</span> Produksi</button>
+      <button class="nav-item" data-page="queue"><span>◷</span> Antrean Produksi</button>
+      <button class="nav-item" data-page="finished"><span>▣</span> Video Jadi</button>
+      <button class="nav-item" data-page="settings"><span>⚙</span> Pengaturan</button>
+    </nav>
+    <div class="sidebar-bottom"><div class="engine-indicator"><i></i><div><b>Studio siap</b><small>Menunggu konfigurasi mesin render</small></div></div><button id="signOut" class="logout">↗ Keluar</button></div>
+  </aside>
+  <main class="main-area">
+    <header class="topbar"><div><div class="crumb">KRETEK <span>/</span> <b id="pageCrumb">Dashboard</b></div><h2 id="pageTitle">Dashboard</h2></div><div class="user-chip"><div class="avatar" id="userAvatar">K</div><span id="userEmail">Akun</span></div></header>
+    <section id="page-dashboard" class="page active">
+      <div class="welcome-row"><div><div class="eyebrow">STUDIO OVERVIEW</div><h1>Ruang produksi Anda.</h1><p class="muted">Kelola video instrumental panjang dari satu tempat.</p></div><button class="primary" data-goto="production">＋ Produksi Baru</button></div>
+      <div class="stats-grid">
+        <article class="stat-card"><span>Total Produksi</span><strong id="statTotal">0</strong><small>Semua proyek</small></article>
+        <article class="stat-card"><span>Dalam Antrean</span><strong id="statQueue">0</strong><small>Menunggu / diproses</small></article>
+        <article class="stat-card"><span>Video Selesai</span><strong id="statDone">0</strong><small>Siap ditinjau</small></article>
+        <article class="stat-card"><span>Gagal</span><strong id="statFailed">0</strong><small>Perlu diperiksa</small></article>
+      </div>
+      <div class="section-heading"><div><h3>Produksi Terbaru</h3><p class="muted">Aktivitas proyek terbaru Anda.</p></div><button class="ghost" data-goto="queue">Lihat antrean →</button></div>
+      <div class="table-wrap"><table><thead><tr><th>Nama proyek</th><th>Durasi</th><th>Status</th><th>Dibuat</th></tr></thead><tbody id="recentRows"><tr><td colspan="4" class="empty">Belum ada produksi. Mulai dari Produksi Baru.</td></tr></tbody></table></div>
+    </section>
+    <section id="page-production" class="page">
+      <div class="page-intro"><div class="eyebrow">NEW PROJECT</div><h1>Buat video instrumental</h1><p class="muted">Masukkan tiga bahan utama. Video latar akan diulang sampai audio selesai.</p></div>
+      <form id="productionForm" class="production-layout">
+        <div class="form-panel">
+          <div class="panel-title"><span class="step">01</span><div><h3>Bahan video</h3><p>Unggah file yang akan digunakan.</p></div></div>
+          <label class="field-label">Nama proyek<input id="projectTitle" type="text" placeholder="Contoh: Instrumental Relaksasi Malam"></label>
+          <div class="upload-card"><div class="upload-icon">♫</div><div class="upload-copy"><b>Audio MP3</b><small id="audioMeta">Pilih file musik utama (MP3)</small></div><label class="file-button">Pilih MP3<input id="audioFile" type="file" accept="audio/mpeg,.mp3" required></label></div>
+          <div class="upload-card"><div class="upload-icon">▧</div><div class="upload-copy"><b>Thumbnail YouTube</b><small id="thumbMeta">JPG, PNG atau WEBP</small></div><label class="file-button">Pilih gambar<input id="thumbFile" type="file" accept="image/jpeg,image/png,image/webp" required></label></div>
+          <div class="upload-card"><div class="upload-icon">▶</div><div class="upload-copy"><b>Video latar</b><small id="videoMeta">Klip pendek 6–11 detik, MP4 disarankan</small></div><label class="file-button">Pilih video<input id="videoFile" type="file" accept="video/mp4,video/quicktime" required></label></div>
+          <div class="notice">Format disarankan: MP3 untuk audio, gambar 16:9 untuk thumbnail, dan MP4 6–11 detik untuk latar. File diunggah ke penyimpanan privat akun Anda.</div>
+        </div>
+        <div class="form-panel settings-panel">
+          <div class="panel-title"><span class="step">02</span><div><h3>Pengaturan render</h3><p>Tentukan target durasi video.</p></div></div>
+          <label class="field-label">Durasi produksi</label>
+          <div class="duration-options">
+            <label><input type="radio" name="duration" value="1"><span>1 <small>JAM</small></span></label>
+            <label><input type="radio" name="duration" value="2"><span>2 <small>JAM</small></span></label>
+            <label><input type="radio" name="duration" value="4" checked><span>4 <small>JAM</small></span></label>
+            <label><input type="radio" name="duration" value="6"><span>6 <small>JAM</small></span></label>
+            <label><input type="radio" name="duration" value="8"><span>8 <small>JAM</small></span></label>
+          </div>
+          <div class="render-summary"><div><span>Metode</span><b>Loop video latar</b></div><div><span>Audio</span><b>Berakhir bersama video</b></div><div><span>Output</span><b>Video MP4</b></div></div>
+          <div class="notice warning">Durasi audio harus sesuai dengan durasi target. Sistem akan memvalidasi durasi sebelum mengirim pekerjaan ke mesin render.</div>
+          <button class="primary full submit-production" id="createJob">Tambahkan ke Antrean <span>→</span></button>
+          <div id="productionMessage" class="message"></div>
+        </div>
+      </form>
+    </section>
+    <section id="page-queue" class="page">
+      <div class="page-intro"><div class="eyebrow">RENDER MANAGER</div><h1>Antrean produksi</h1><p class="muted">Pantau pekerjaan yang menunggu dan sedang diproses.</p></div>
+      <div class="table-wrap"><table><thead><tr><th>Nama proyek</th><th>Durasi</th><th>Progress</th><th>Status</th><th>Dibuat</th></tr></thead><tbody id="queueRows"><tr><td colspan="5" class="empty">Antrean masih kosong.</td></tr></tbody></table></div>
+    </section>
+    <section id="page-finished" class="page">
+      <div class="page-intro"><div class="eyebrow">YOUR LIBRARY</div><h1>Video jadi</h1><p class="muted">Video yang berhasil dirender akan muncul otomatis di sini.</p></div>
+      <div id="finishedGrid" class="finished-grid"><div class="empty-card">Belum ada video selesai.</div></div>
+    </section>
+    <section id="page-settings" class="page">
+      <div class="page-intro"><div class="eyebrow">CONFIGURATION</div><h1>Pengaturan</h1><p class="muted">Pengaturan koneksi studio dan mesin render.</p></div>
+      <div class="form-panel settings-wide"><h3>Koneksi mesin render</h3><p class="muted">Alamat API mesin render diatur di sisi server/Edge Function, bukan disimpan di browser.</p><div class="engine-status"><i></i><div><b id="engineStatus">Belum terhubung</b><small>Adapter render belum dipasang.</small></div></div><p class="muted small">Setelah endpoint mesin render tersedia, integrasi akan menerima file audio, thumbnail, klip latar, dan durasi target; lalu mengirim status progres kembali ke Kretek.</p></div>
+      <div class="form-panel settings-wide"><h3>Akun</h3><p class="muted" id="settingsEmail">-</p><button class="ghost" id="settingsSignOut">Keluar dari akun</button></div>
+    </section>
+    <footer>© 2026 KRETEK STUDIO <span>Built for long-form instrumental video</span></footer>
+  </main>
+</div>
+<div id="toast" class="toast"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4"></script><script src="app.js"></script>
+</body></html>
