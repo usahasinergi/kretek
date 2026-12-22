@@ -235,7 +235,11 @@ $("finishedGrid").addEventListener("click",event=>{
   const editButton=event.target.closest("[data-youtube-job]");
   const uploadButton=event.target.closest("[data-youtube-upload]");
   if(editButton)openYoutubeModal(editButton.dataset.youtubeJob);
-  else if(uploadButton)openYoutubeModal(uploadButton.dataset.youtubeUpload);
+  else if(uploadButton){
+    const jobId=uploadButton.dataset.youtubeUpload;
+    openYoutubeModal(jobId);
+    if(activeYoutubeJobId===jobId)$("startYoutubeUpload").click();
+  }
 });
 $("youtubeInstrumentForm").addEventListener("submit",async event=>{
   event.preventDefault();
