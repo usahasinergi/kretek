@@ -58,7 +58,7 @@ async function driveApi(path,method="GET",body=null){
 }
 async function loadDriveStatus(){
   if(!currentUser)return;
-  const title=$("driveStatusTitle"),detail=$("driveStatusDetail"),connect=$("connectGoogleDrive"),disconnect=$("disconnectGoogleDrive"),message=$("driveMessage");
+  const title=$("driveStatusTitle"),detail=$("driveStatusDetail"),connect=$("connectGoogleDrive"),disconnect=$("disconnectGoogleDrive"),prepare=$("prepareDriveFolders"),message=$("driveMessage");
   if(!title)return;
   try{
     const status=await driveApi("/api/google-drive/status");
@@ -66,12 +66,12 @@ async function loadDriveStatus(){
       title.textContent="Google Drive terhubung";
       detail.textContent=status.email||"Akun Google tersambung";
       connect.textContent="Hubungkan ulang Google Drive";
-      disconnect.style.display="inline-block";
+      disconnect.style.display="inline-block";prepare.style.display="inline-block";
     }else{
       title.textContent="Belum terhubung";
       detail.textContent="Hubungkan akun Google Drive pribadi Anda.";
       connect.textContent="Hubungkan Google Drive";
-      disconnect.style.display="none";
+      disconnect.style.display="none";prepare.style.display="none";
     }
     message.textContent="";
   }catch(error){
@@ -81,6 +81,17 @@ async function loadDriveStatus(){
     disconnect.style.display="none";
   }
 }
+$("prepareDriveFolders").addEventListener("click",async()=>{
+  const button=$("prepareDriveFolders"),message=$("driveMessage");
+  button.disabled=true;button.textContent="Menyiapkan folder...";
+  try{
+    const result=await driveApi("/api/google-drive/folders","POST");
+    const names=["Kretek","Audio","Thumbnail","Video Latar","Video Jadi"];
+    message.textContent="Folder Google Drive siap: "+names.join(", ")+".";
+    toast("Folder Kretek berhasil disiapkan");
+  }catch(error){message.textContent=error.message||"Gagal membuat folder Google Drive.";}
+  finally{button.disabled=false;button.textContent="Siapkan folder Kretek";}
+});
 $("connectGoogleDrive").addEventListener("click",async()=>{
   const button=$("connectGoogleDrive"),message=$("driveMessage");
   button.disabled=true;button.textContent="Menghubungkan...";
