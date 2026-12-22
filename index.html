@@ -68,8 +68,9 @@
             <label><input type="radio" name="duration" value="2"><span>2 <small>JAM</small></span></label>
             <label><input type="radio" name="duration" value="4" checked><span>4 <small>JAM</small></span></label>
             <label><input type="radio" name="duration" value="6"><span>6 <small>JAM</small></span></label>
-            <label><input type="radio" name="duration" value="8"><span>8 <small>JAM</small></span></label>
+            <label class="duration-locked"><input type="radio" name="duration" value="8" disabled><span>8 <small>UPGRADE</small></span></label>
           </div>
+          <div class="notice warning upgrade-notice">Durasi 8 jam saat ini dikunci. Akun harus di-upgrade untuk membuka pilihan 8 jam. Durasi yang tersedia: 1, 2, 4, dan 6 jam.</div>
           <div class="render-summary"><div><span>Metode</span><b>Loop video latar</b></div><div><span>Audio</span><b>Berakhir bersama video</b></div><div><span>Output</span><b>Video MP4</b></div></div>
           <div class="notice warning">Durasi audio harus sesuai dengan durasi target. Sistem akan memvalidasi durasi sebelum mengirim pekerjaan ke mesin render.</div>
           <button class="primary full submit-production" id="createJob">Tambahkan ke Antrean <span>→</span></button>
