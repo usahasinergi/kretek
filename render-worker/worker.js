@@ -122,10 +122,11 @@ async function processJob(job) {
     console.warn("Blocked 8-hour job; account upgrade required:", job.id);
     return;
   }
-  const dir = await mkdtemp(join(tmpdir(), "kretek-"));
-  const background = join(dir, "background.mp4"), thumbnail = join(dir, "thumbnail"), output = join(dir, "finished.mp4");
+  let dir;
   let heartbeat;
   try {
+    dir = await mkdtemp(join(tmpdir(), "kretek-"));
+    const background = join(dir, "background.mp4"), thumbnail = join(dir, "thumbnail"), output = join(dir, "finished.mp4");
     heartbeat = setInterval(async () => {
       const { data, error } = await db.from("render_jobs")
         .update({ heartbeat_at: new Date().toISOString(), updated_at: new Date().toISOString() })
@@ -204,7 +205,7 @@ async function processJob(job) {
     await update(job.id, { status: "failed", worker_id: null, heartbeat_at: null, error_message: String(error.message || error).slice(0,1000) }).catch(console.error);
   } finally {
     if (heartbeat) clearInterval(heartbeat);
-    await rm(dir, { recursive: true, force: true }).catch(()=>{});
+    if (dir) await rm(dir, { recursive: true, force: true }).catch(()=>{});
   }
 }
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
