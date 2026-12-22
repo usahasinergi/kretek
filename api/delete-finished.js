@@ -46,7 +46,7 @@ async function deleteDriveFile(accessToken, fileId) {
 async function deleteStorageFiles(paths) {
   if (!paths.length) return;
   const response = await fetch(SUPABASE_URL + "/storage/v1/object/" + BUCKET, {
-    method: "DELETE",
+    method: "POST",
     headers: {
       apikey: SUPABASE_SECRET_KEY,
       Authorization: "Bearer " + SUPABASE_SECRET_KEY,
