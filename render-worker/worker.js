@@ -16,6 +16,7 @@ const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const BUCKET = "kretek-media";
 const POLL_MS = Number(process.env.POLL_MS || 5000);
 const SERVER_SECRET = process.env.KRETEK_SERVER_SECRET || "";
+const WORKER_ID = process.env.WORKER_ID || `kretek-${process.env.GITHUB_RUN_ID || randomUUID()}`;
 const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || "";
 const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET || "";
 if (!SUPABASE_URL || !SERVICE_KEY) throw new Error("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required.");
@@ -59,8 +60,14 @@ async function download(path, destination, accessToken) {
   await writeFile(destination, Buffer.from(await data.arrayBuffer()));
 }
 async function update(id, fields) {
-  const { error } = await db.from("render_jobs").update({ ...fields, updated_at: new Date().toISOString() }).eq("id", id);
+  const { data, error } = await db.from("render_jobs")
+    .update({ ...fields, updated_at: new Date().toISOString() })
+    .eq("id", id)
+    .eq("worker_id", WORKER_ID)
+    .select("id")
+    .maybeSingle();
   if (error) throw error;
+  if (!data) throw new Error("Worker kehilangan klaim atas pekerjaan render ini.");
 }
 function runFfmpeg(args, onProgress) {
   return new Promise((resolve, reject) => {
@@ -111,14 +118,26 @@ async function uploadDriveOutput(localPath, folderId, accessToken) {
 }
 async function processJob(job) {
   if (Number(job.duration_hours) === 8) {
-    await update(job.id, { status: "failed", error_message: "Akun harus di-upgrade untuk menggunakan durasi 8 jam. Durasi maksimal saat ini 6 jam." });
+    await update(job.id, { status: "failed", worker_id: null, heartbeat_at: null, error_message: "Akun harus di-upgrade untuk menggunakan durasi 8 jam. Durasi maksimal saat ini 6 jam." });
     console.warn("Blocked 8-hour job; account upgrade required:", job.id);
     return;
   }
   const dir = await mkdtemp(join(tmpdir(), "kretek-"));
   const background = join(dir, "background.mp4"), thumbnail = join(dir, "thumbnail"), output = join(dir, "finished.mp4");
+  let heartbeat;
   try {
-    await update(job.id, { status: "processing", progress: 1, error_message: null });
+    heartbeat = setInterval(async () => {
+      const { data, error } = await db.from("render_jobs")
+        .update({ heartbeat_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+        .eq("id", job.id)
+        .eq("worker_id", WORKER_ID)
+        .eq("status", "processing")
+        .select("id")
+        .maybeSingle();
+      if (error) console.error("Heartbeat update failed:", error.message);
+      else if (!data) console.warn("Worker heartbeat no longer owns job:", job.id);
+    }, 120000);
+    heartbeat.unref?.();
     let audioPaths;
     try { const parsed = JSON.parse(job.audio_path); audioPaths = Array.isArray(parsed) ? parsed : [job.audio_path]; }
     catch { audioPaths = [job.audio_path]; }
@@ -178,24 +197,32 @@ async function processJob(job) {
       outputPath = legacyPath;
     }
     const outputBytes = (await stat(output)).size;
-    await update(job.id, { status: "completed", progress: 100, output_path: outputPath, completed_at: new Date().toISOString(), error_message: null });
+    await update(job.id, { status: "completed", progress: 100, output_path: outputPath, completed_at: new Date().toISOString(), worker_id: null, heartbeat_at: null, error_message: null });
     console.log("Completed", job.id, outputBytes, "bytes", outputPath);
   } catch (error) {
     console.error("Job failed", job.id, error);
-    await update(job.id, { status: "failed", error_message: String(error.message || error).slice(0,1000) }).catch(console.error);
+    await update(job.id, { status: "failed", worker_id: null, heartbeat_at: null, error_message: String(error.message || error).slice(0,1000) }).catch(console.error);
   } finally {
+    if (heartbeat) clearInterval(heartbeat);
     await rm(dir, { recursive: true, force: true }).catch(()=>{});
   }
 }
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+async function recoverStaleJobs() {
+  const { data, error } = await db.rpc("recover_stale_render_jobs", { p_stale_minutes: 90 });
+  if (error) throw error;
+  if (data) console.warn("Recovered stale render jobs:", data);
+}
+
 async function poll() {
   if (busy || stopping) return false;
   busy = true;
   try {
-    const { data, error } = await db.from("render_jobs").select("*").eq("status","queued").order("created_at",{ascending:true}).limit(1);
+    const { data, error } = await db.rpc("claim_next_render_job", { p_worker_id: WORKER_ID });
     if (error) throw error;
     if (data?.[0]) {
-      console.log("Found queued render job:", data[0].id);
+      console.log("Claimed render job:", data[0].id, "worker:", WORKER_ID);
       await processJob(data[0]);
       return true;
     }
@@ -205,6 +232,8 @@ async function poll() {
     return false;
   } finally { busy = false; }
 }
+await recoverStaleJobs();
+
 if (process.argv.includes("--once")) {
   console.log("Kretek worker: checking one queued render job.");
   await poll();
