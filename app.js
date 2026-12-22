@@ -150,7 +150,7 @@ async function loadYoutubeStatus(){
   const title=$("youtubeStatusTitle"),detail=$("youtubeStatusDetail"),connect=$("connectYoutube"),disconnect=$("disconnectYoutube");
   if(!title)return;
   try{
-    const status=await youtubeApi("/api/youtube/status");
+    const status=await youtubeApi("/api/youtube?action=status");
     if(status.connected){
       title.textContent="YouTube terhubung";
       detail.textContent=(status.channelTitle||"Channel YouTube")+(status.email?" · "+status.email:"");
@@ -173,13 +173,13 @@ async function loadYoutubeStatus(){
 $("connectYoutube").addEventListener("click",async()=>{
   const button=$("connectYoutube"),message=$("youtubeMessage");
   button.disabled=true;button.textContent="Menghubungkan...";
-  try{const result=await youtubeApi("/api/youtube/start","POST",{});if(!result.authUrl)throw new Error("Alamat otorisasi YouTube tidak diterima.");window.location.href=result.authUrl;}
+  try{const result=await youtubeApi("/api/youtube?action=start","POST",{});if(!result.authUrl)throw new Error("Alamat otorisasi YouTube tidak diterima.");window.location.href=result.authUrl;}
   catch(error){message.textContent=error.message;button.disabled=false;button.textContent="Hubungkan YouTube";}
 });
 $("disconnectYoutube").addEventListener("click",async()=>{
   if(!confirm("Putuskan koneksi YouTube dari Kretek? Koneksi Google Drive tetap aktif."))return;
   const button=$("disconnectYoutube"),message=$("youtubeMessage");button.disabled=true;
-  try{await youtubeApi("/api/youtube/disconnect","POST",{});toast("Koneksi YouTube diputuskan. Google Drive tetap terhubung.");await loadYoutubeStatus();}
+  try{await youtubeApi("/api/youtube?action=disconnect","POST",{});toast("Koneksi YouTube diputuskan. Google Drive tetap terhubung.");await loadYoutubeStatus();}
   catch(error){message.textContent=error.message;}
   finally{button.disabled=false;}
 });
@@ -217,13 +217,13 @@ $("youtubeUploadForm").addEventListener("submit",async event=>{
   button.disabled=true;button.textContent="Menyiapkan upload...";
   progressWrap.classList.remove("hidden");message.textContent="Membuat sesi upload YouTube...";
   try{
-    const started=await youtubeApi("/api/youtube/upload-start","POST",{
+    const started=await youtubeApi("/api/youtube?action=upload-start","POST",{
       jobId:activeYoutubeJobId,title:$("youtubeVideoTitle").value.trim(),
       description:$("youtubeVideoDescription").value.trim(),privacyStatus:$("youtubePrivacy").value
     });
     let result={completed:false,progress:0};
     while(!result.completed){
-      result=await youtubeApi("/api/youtube/upload-chunk","POST",{sessionId:started.sessionId});
+      result=await youtubeApi("/api/youtube?action=upload-chunk","POST",{sessionId:started.sessionId});
       const pct=Math.max(0,Math.min(100,result.progress||0));
       $("youtubeUploadProgressBar").style.width=pct+"%";
       $("youtubeUploadProgressText").textContent=pct+"%";
