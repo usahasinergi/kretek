@@ -11,15 +11,15 @@ import { pipeline } from "node:stream/promises";
 import { Readable } from "node:stream";
 import https from "node:https";
 
-const URL = process.env.SUPABASE_URL;
+const SUPABASE_URL = process.env.SUPABASE_URL;
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const BUCKET = "kretek-media";
 const POLL_MS = Number(process.env.POLL_MS || 5000);
 const SERVER_SECRET = process.env.KRETEK_SERVER_SECRET || "";
 const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || "";
 const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET || "";
-if (!URL || !SERVICE_KEY) throw new Error("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required.");
-const db = createClient(URL, SERVICE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+if (!SUPABASE_URL || !SERVICE_KEY) throw new Error("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required.");
+const db = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
 let busy = false, stopping = false;
 
 function driveKey() {
@@ -141,7 +141,7 @@ async function processJob(job) {
     } else {
       const legacyPath = job.user_id + "/outputs/" + job.id + "-" + randomUUID() + ".mp4";
       const fileInfo = await stat(output);
-      const projectId = new URL(URL).hostname.split(".")[0];
+      const projectId = new URL(SUPABASE_URL).hostname.split(".")[0];
       await new Promise((resolve, reject) => {
         const upload = new Upload(createReadStream(output), {
           endpoint: `https://${projectId}.storage.supabase.co/storage/v1/upload/resumable`, uploadSize: fileInfo.size,
