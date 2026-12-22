@@ -14,7 +14,6 @@ import https from "node:https";
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const BUCKET = "kretek-media";
-const POLL_MS = Number(process.env.POLL_MS || 5000);
 const SERVER_SECRET = process.env.KRETEK_SERVER_SECRET || "";
 const WORKER_ID = process.env.WORKER_ID || `kretek-${process.env.GITHUB_RUN_ID || randomUUID()}`;
 const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || "";
@@ -208,55 +207,35 @@ async function processJob(job) {
     if (dir) await rm(dir, { recursive: true, force: true }).catch(()=>{});
   }
 }
-const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
-
 async function recoverStaleJobs() {
   const { data, error } = await db.rpc("recover_stale_render_jobs", { p_stale_minutes: 90 });
   if (error) throw error;
   if (data) console.warn("Recovered stale render jobs:", data);
 }
 
-async function poll() {
+async function claimAndProcessNext() {
   if (busy || stopping) return false;
   busy = true;
   try {
     const { data, error } = await db.rpc("claim_next_render_job", { p_worker_id: WORKER_ID });
     if (error) throw error;
-    if (data?.[0]) {
-      console.log("Claimed render job:", data[0].id, "worker:", WORKER_ID);
-      await processJob(data[0]);
-      return true;
-    }
-    return false;
-  } catch (error) {
-    console.error("Worker poll error:", error.message);
-    return false;
+    if (!data?.[0]) return false;
+    console.log("Claimed render job:", data[0].id, "worker:", WORKER_ID);
+    await processJob(data[0]);
+    return true;
   } finally { busy = false; }
 }
-await recoverStaleJobs();
 
-if (process.argv.includes("--once")) {
-  console.log("Kretek worker: checking one queued render job.");
-  await poll();
-  console.log("Kretek one-shot worker finished.");
-} else {
-  const idleExitMs = Number(process.env.IDLE_EXIT_MS || 350000);
-  let idleSince = Date.now();
-  let worked = false;
-  const stop = () => { stopping = true; };
-  process.on("SIGTERM", stop);
-  process.on("SIGINT", stop);
-  console.log("Kretek continuous worker started. Poll interval:", POLL_MS, "ms; idle exit:", idleExitMs, "ms.");
-  while (!stopping) {
-    const foundJob = await poll();
-    if (foundJob) {
-      worked = true;
-      idleSince = Date.now();
-    } else if (Date.now() - idleSince >= idleExitMs) {
-      console.log("No queued render jobs; worker exiting after idle period.");
-      break;
-    }
-    if (!stopping) await sleep(POLL_MS);
+await recoverStaleJobs();
+const stop = () => { stopping = true; };
+process.on("SIGTERM", stop);
+process.on("SIGINT", stop);
+console.log("Kretek worker started; processing queued jobs.");
+while (!stopping) {
+  const foundJob = await claimAndProcessNext();
+  if (!foundJob) {
+    console.log("Queue empty; worker stopped.");
+    break;
   }
-  console.log("Kretek continuous worker stopped.", worked ? "At least one job was processed." : "No jobs were found.");
 }
+console.log("Kretek worker finished.");
