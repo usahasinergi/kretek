@@ -116,25 +116,33 @@ async function processJob(job) {
     return;
   }
   const dir = await mkdtemp(join(tmpdir(), "kretek-"));
-  const audio = join(dir, "audio.mp3"), background = join(dir, "background.mp4"), thumbnail = join(dir, "thumbnail"), output = join(dir, "finished.mp4");
+  const background = join(dir, "background.mp4"), thumbnail = join(dir, "thumbnail"), output = join(dir, "finished.mp4");
   try {
     await update(job.id, { status: "processing", progress: 1, error_message: null });
-    const needsDrive = [job.audio_path, job.background_path, job.thumbnail_path].some(path => path?.startsWith("gdrive:"));
+    let audioPaths;
+    try { const parsed = JSON.parse(job.audio_path); audioPaths = Array.isArray(parsed) ? parsed : [job.audio_path]; }
+    catch { audioPaths = [job.audio_path]; }
+    if (!audioPaths.length || audioPaths.length > 5 || audioPaths.some(path => typeof path !== "string" || !path)) throw new Error("Daftar MP3 tidak valid (maksimal 5 file).");
+    const needsDrive = [...audioPaths, job.background_path, job.thumbnail_path].some(path => path?.startsWith("gdrive:"));
     const drive = needsDrive ? await getDriveAuth(job.user_id) : null;
+    const audioFiles = audioPaths.map((_, i) => join(dir, "audio-" + (i + 1) + ".mp3"));
     await Promise.all([
-      download(job.audio_path, audio, drive?.accessToken),
+      ...audioPaths.map((path, i) => download(path, audioFiles[i], drive?.accessToken)),
       download(job.background_path, background, drive?.accessToken),
       download(job.thumbnail_path, thumbnail, drive?.accessToken)
     ]);
     const seconds = Number(job.duration_hours) * 3600;
-    const args = [
-      "-hide_banner","-y","-stream_loop","-1","-i",background,"-i",audio,
-      "-map","0:v:0","-map","1:a:0","-t",String(seconds),"-shortest",
+    const args = ["-hide_banner","-y","-stream_loop","-1","-i",background];
+    for (const audioFile of audioFiles) args.push("-i", audioFile);
+    const audioInputLabels = audioFiles.map((_, i) => "[" + (i + 1) + ":a]");
+    if (audioFiles.length === 1) args.push("-map","0:v:0","-map","1:a:0");
+    else args.push("-filter_complex", audioInputLabels.join("") + "concat=n=" + audioFiles.length + ":v=0:a=1[aout]", "-map","0:v:0","-map","[aout]");
+    args.push("-t",String(seconds),"-shortest",
       "-vf","scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30",
       "-c:v","libx264","-preset",process.env.FFMPEG_PRESET || "veryfast","-crf",process.env.FFMPEG_CRF || "23",
       "-pix_fmt","yuv420p","-c:a","aac","-b:a","192k","-ar","48000",
       "-movflags","+faststart","-progress","pipe:1","-nostats",output
-    ];
+    );
     await runFfmpeg(args, async elapsed => {
       const pct = Math.min(98, Math.max(1, Math.floor(elapsed / seconds * 100)));
       if (pct > (job._lastProgress || 1)) { job._lastProgress = pct; await update(job.id, { progress: pct }).catch(err => console.error("progress update:",err.message)); }
