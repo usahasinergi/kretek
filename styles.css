@@ -29,3 +29,21 @@
 .empty-card b{display:block;color:#e9edf5;font:700 15px Manrope;margin-bottom:7px}
 .empty-card p{margin:0;color:#929bad;font-size:11px}
 @media(max-width:700px){.finished-grid{grid-template-columns:1fr}.finished-cover{height:205px}.finished-info h3{min-height:0}}
+
+/* YouTube publishing */
+.finished-youtube-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:10px;padding:11px 14px;border:1px solid rgba(255,255,255,.13);border-radius:10px;background:rgba(255,255,255,.055);color:#f0c58b;font:600 12px inherit;cursor:pointer;transition:background .2s,border-color .2s}
+.finished-youtube-btn:hover{background:rgba(240,197,139,.12);border-color:rgba(240,197,139,.4)}
+.modal{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(5,8,14,.78);backdrop-filter:blur(8px)}
+.modal.hidden{display:none}
+.modal-card{position:relative;width:min(560px,100%);max-height:90vh;overflow:auto;padding:28px;border:1px solid rgba(255,255,255,.12);border-radius:18px;background:#171c28;box-shadow:0 24px 80px rgba(0,0,0,.45)}
+.modal-card h2{margin:8px 0 6px;font-family:Manrope,sans-serif;font-size:24px}
+.modal-card .field-label{display:block;margin-top:16px;color:#d8dce5;font-size:13px;font-weight:600}
+.modal-card input,.modal-card textarea,.modal-card select{display:block;width:100%;margin-top:7px;padding:12px 13px;border:1px solid rgba(255,255,255,.12);border-radius:9px;background:#101520;color:#f4f5f8;font:inherit}
+.modal-card textarea{resize:vertical}
+.modal-close{position:absolute;right:18px;top:14px;border:0;background:transparent;color:#aab2c2;font-size:28px;cursor:pointer}
+.modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:20px}
+.upload-progress-wrap{margin-top:16px}
+.upload-progress{height:8px;overflow:hidden;border-radius:99px;background:rgba(255,255,255,.1)}
+.upload-progress i{display:block;width:0;height:100%;border-radius:99px;background:#d7a76e;transition:width .2s}
+.upload-progress-wrap small{display:block;margin-top:7px;color:#c4cad5;text-align:right}
+@media(max-width:600px){.modal-card{padding:22px 18px}.modal-actions{flex-direction:column-reverse}.modal-actions button{width:100%}}
