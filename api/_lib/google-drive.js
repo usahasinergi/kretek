@@ -13,7 +13,7 @@ function json(res, status, body) {
 }
 
 function configOk() {
-  return SUPABASE_URL && PUBLISHABLE_KEY && SECRET_KEY && SERVER_SECRET &&
+  return SUPABASE_URL && PUBLISHABLE_KEY && SECRET_KEY && SERVER_SECRET.length >= 32 &&
     process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET;
 }
 
