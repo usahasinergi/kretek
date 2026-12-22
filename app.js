@@ -258,7 +258,7 @@ $("finishedGrid").addEventListener("click",async event=>{
     const jobId=deleteButton.dataset.deleteFinished;
     const job=jobs.find(item=>item.id===jobId);
     if(!job)return;
-    const confirmed=confirm("HAPUS VIDEO INI BESERTA SEMUA FILE TERKAIT?\\n\\nVideo hasil render, musik, video latar, thumbnail, instrumen, dan data proyek akan dihapus dari Kretek/Google Drive.\\n\\nVideo yang sudah diunggah ke YouTube TIDAK akan dihapus. Tindakan ini tidak dapat dibatalkan.");
+    const confirmed=confirm("HAPUS VIDEO INI BESERTA SEMUA FILE TERKAIT?\n\nVideo hasil render, musik, video latar, thumbnail, instrumen, dan data proyek akan dihapus dari Kretek/Google Drive.\n\nVideo yang sudah diunggah ke YouTube TIDAK akan dihapus. Tindakan ini tidak dapat dibatalkan.");
     if(!confirmed)return;
     deleteButton.disabled=true;deleteButton.textContent="Menghapus semua file...";
     try{
