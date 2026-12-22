@@ -15,7 +15,7 @@ async function handler(req, res) {
     if (parsed.protocol !== "https:" || !["www.googleapis.com", "upload.googleapis.com"].includes(parsed.hostname) || !parsed.pathname.startsWith("/upload/drive/v3/files")) {
       return json(res, 400, { error: "Alamat upload Google Drive tidak valid." });
     }
-    const match = /^bytes (\\d+)-(\\d+)\\/(\\d+)$/.exec(range);
+    const match = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(range);
     if (!match) return json(res, 400, { error: "Rentang data upload tidak valid." });
     const start = Number(match[1]), end = Number(match[2]), total = Number(match[3]);
     if (end < start || total <= end || end - start + 1 > 4 * 1024 * 1024) return json(res, 400, { error: "Ukuran bagian upload tidak valid." });
