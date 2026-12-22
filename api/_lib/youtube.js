@@ -6,7 +6,7 @@ const SECRET_KEY = process.env.SUPABASE_SECRET_KEY || "";
 const SERVER_SECRET = process.env.KRETEK_SERVER_SECRET || "";
 const CLIENT_ID = process.env.YOUTUBE_CLIENT_ID || process.env.GOOGLE_CLIENT_ID || "";
 const CLIENT_SECRET = process.env.YOUTUBE_CLIENT_SECRET || process.env.GOOGLE_CLIENT_SECRET || "";
-const REDIRECT_URI = process.env.YOUTUBE_REDIRECT_URI || "https://kretek.vercel.app/api/youtube?action=callback";
+const REDIRECT_URI = process.env.YOUTUBE_REDIRECT_URI || "https://kretek.vercel.app/api/youtube";
 const APP_BASE_URL = (process.env.APP_BASE_URL || "https://kretek.vercel.app").replace(/\/$/, "");
 const SCOPES = ["openid","email","profile","https://www.googleapis.com/auth/youtube.upload","https://www.googleapis.com/auth/youtube.readonly"];
 
