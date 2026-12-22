@@ -19,7 +19,7 @@ module.exports = async function handler(req, res) {
         "X-GitHub-Api-Version": "2022-11-28",
         "Content-Type": "application/json"
       },
-      body: JSON.stringify({ ref: "main", inputs: { job_id: jobId, requested_by: user.id } })
+      body: JSON.stringify({ ref: "main" })
     });
     if (response.status !== 204) {
       const detail = await response.text();
