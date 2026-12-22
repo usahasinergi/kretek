@@ -314,9 +314,9 @@ $("startYoutubeUpload").addEventListener("click",async()=>{
       $("youtubeUploadProgressText").textContent=pct+"%";
       message.textContent=result.completed?"Video berhasil diunggah dan dijadwalkan di YouTube.":"Mengunggah video ke YouTube... "+pct+"%";
     }
-    message.innerHTML='Berhasil dijadwalkan. <a href="'+escapeHtml(result.youtubeUrl)+'" target="_blank" rel="noopener">Buka YouTube Studio ↗</a>';
+    message.innerHTML=(result.thumbnailUploaded?"Video, thumbnail, dan jadwal berhasil dikirim ke YouTube. ":"Video dan jadwal berhasil dikirim, tetapi thumbnail gagal dipasang. Perlu diperiksa di YouTube Studio. ")+'<a href="'+escapeHtml(result.youtubeUrl)+'" target="_blank" rel="noopener">Buka YouTube Studio ↗</a>';
     button.textContent="Terjadwal";
-    toast("Video berhasil dikirim ke YouTube sesuai jadwal");
+    toast(result.thumbnailUploaded?"Video dan thumbnail berhasil dijadwalkan":"Video terjadwal; thumbnail perlu diperiksa");
     await loadYoutubeInstruments();renderJobs();
   }catch(error){
     message.textContent=error.message||"Upload YouTube gagal.";
