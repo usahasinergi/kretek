@@ -48,23 +48,38 @@ async function loadFinishedThumbnail(job,accessToken){
   if(error)console.warn("Thumbnail storage tidak dapat dimuat:",error.message);
   return data?.signedUrl||"";
 }
-async function renderJobs(){
+function renderJobs(){
   const total=jobs.length,queue=jobs.filter(j=>["queued","processing"].includes(j.status)).length,done=jobs.filter(j=>j.status==="completed").length,failed=jobs.filter(j=>j.status==="failed").length;
   $("statTotal").textContent=total;$("statQueue").textContent=queue;$("statDone").textContent=done;$("statFailed").textContent=failed;
   $("recentRows").innerHTML=jobs.slice(0,6).map(j=>row(j)).join("")||'<tr><td colspan="4" class="empty">Belum ada produksi. Mulai dari Produksi Baru.</td></tr>';
   $("queueRows").innerHTML=jobs.filter(j=>["queued","processing","failed"].includes(j.status)).map(j=>row(j,true)).join("")||'<tr><td colspan="5" class="empty">Antrean masih kosong.</td></tr>';
   finishedThumbnailUrls.forEach(url=>URL.revokeObjectURL(url));finishedThumbnailUrls=[];
-  const {data:{session:finishedSession}}=await client.auth.getSession();
   const finished=jobs.filter(j=>j.status==="completed");
-  const cards=await Promise.all(finished.map(async j=>{
-    let url="",thumb="";
-    if(j.output_path?.startsWith("gdrive:"))url="https://drive.google.com/file/d/"+encodeURIComponent(j.output_path.slice(7))+"/view";
-    else if(j.output_path){const {data}=await client.storage.from(BUCKET).createSignedUrl(j.output_path,3600);url=data?.signedUrl||"";}
-    thumb=await loadFinishedThumbnail(j,finishedSession?.access_token||"");
+  const grid=$("finishedGrid");
+  if(!grid)return;
+  if(!finished.length){grid.innerHTML='<div class="empty-card"><div class="empty-visual">▶</div><b>Belum ada video jadi</b><p>Video yang selesai dirender akan tersimpan dan tampil di sini.</p></div>';return;}
+  grid.innerHTML=finished.map(j=>{
+    const outputUrl=j.output_path?.startsWith("gdrive:")?"https://drive.google.com/file/d/"+encodeURIComponent(j.output_path.slice(7))+"/view":"";
     const date=fmtDate(j.completed_at||j.updated_at||j.created_at);
-    return `<article class="finished-card"><div class="finished-cover">${thumb?`<img src="${thumb}" alt="Thumbnail ${escapeHtml(j.title)}" loading="lazy">`:'<div class="finished-cover-placeholder"><span>▶</span><small>KRETEK STUDIO</small></div>'}<span class="finished-state"><i></i> SELESAI</span><span class="finished-duration">${j.duration_hours} JAM</span></div><div class="finished-info"><div class="eyebrow">VIDEO INSTRUMENTAL</div><h3>${escapeHtml(j.title)}</h3><div class="finished-meta"><span>◷ ${j.duration_hours} jam</span><span>▦ ${date}</span></div><div class="finished-actions">${url?`<a class="finished-open" href="${url}" target="_blank" rel="noopener"><span>▶</span> Buka video <b>↗</b></a>`:'<span class="finished-unavailable">Link video belum tersedia</span>'}</div></div></article>`;
-  }));
-  $("finishedGrid").innerHTML=cards.join("")||'<div class="empty-card"><div class="empty-visual">▶</div><b>Belum ada video jadi</b><p>Video yang selesai dirender akan tersimpan dan tampil di sini.</p></div>';
+    return `<article class="finished-card" data-finished-id="${escapeHtml(j.id)}"><div class="finished-cover"><div class="finished-cover-placeholder"><span>▶</span><small>KRETEK STUDIO</small></div><span class="finished-state"><i></i> SELESAI</span><span class="finished-duration">${j.duration_hours} JAM</span></div><div class="finished-info"><div class="eyebrow">VIDEO INSTRUMENTAL</div><h3>${escapeHtml(j.title)}</h3><div class="finished-meta"><span>◷ ${j.duration_hours} jam</span><span>▦ ${date}</span></div><div class="finished-actions">${outputUrl?`<a class="finished-open" href="${outputUrl}" target="_blank" rel="noopener"><span>▶</span> Buka video <b>↗</b></a>`:'<span class="finished-unavailable">Link video belum tersedia</span>'}</div></div></article>`;
+  }).join("");
+  (async()=>{
+    let accessToken="";
+    try{const result=await client.auth.getSession();accessToken=result?.data?.session?.access_token||"";}catch(error){console.warn("Sesi untuk thumbnail belum tersedia:",error);}
+    await Promise.all(finished.map(async j=>{
+      try{
+        if(j.output_path&&!j.output_path.startsWith("gdrive:")){
+          const {data}=await client.storage.from(BUCKET).createSignedUrl(j.output_path,3600);
+          const link=document.querySelector('[data-finished-id="'+j.id+'"] .finished-actions');
+          if(link&&data?.signedUrl)link.innerHTML='<a class="finished-open" href="'+data.signedUrl+'" target="_blank" rel="noopener"><span>▶</span> Buka video <b>↗</b></a>';
+        }
+        const thumb=await loadFinishedThumbnail(j,accessToken);
+        if(!thumb)return;
+        const cover=document.querySelector('[data-finished-id="'+j.id+'"] .finished-cover');
+        if(cover){const placeholder=cover.querySelector(".finished-cover-placeholder");if(placeholder){const img=document.createElement("img");img.src=thumb;img.alt="Thumbnail "+j.title;img.loading="lazy";placeholder.replaceWith(img);}}
+      }catch(error){console.warn("Tidak dapat memuat detail video jadi:",j.title,error);}
+    }));
+  })();
 }
 for(let i=1;i<=5;i++)$("audioFile"+i).addEventListener("change",()=>{const f=$("audioFile"+i).files[0];if(f)$("audioMeta"+i).textContent=f.name+" · "+(f.size/1048576).toFixed(1)+" MB"});for(const [id,input,format] of [["thumbFile","thumbMeta",f=>f.name],["videoFile","videoMeta",f=>f.name+" · "+(f.size/1048576).toFixed(1)+" MB"]])$(id).addEventListener("change",()=>{const f=$(id).files[0];if(f)$(input).textContent=format(f)});
 function getMediaDuration(file){return new Promise((resolve,reject)=>{const url=URL.createObjectURL(file),media=document.createElement(file.type.startsWith("audio")?"audio":"video");media.preload="metadata";media.onloadedmetadata=()=>{URL.revokeObjectURL(url);resolve(media.duration)};media.onerror=()=>{URL.revokeObjectURL(url);reject(new Error("Metadata file tidak dapat dibaca."))};media.src=url})}
