@@ -86,13 +86,19 @@ async function uploadStart(req, res) {
   const user = await requireUser(req);
   const body = typeof req.body === "object" && req.body ? req.body : {};
   const jobId = String(body.jobId || "");
-  const title = String(body.title || "").trim().slice(0, 100);
-  const description = String(body.description || "").trim().slice(0, 5000);
-  const privacyStatus = ["private","unlisted","public"].includes(body.privacyStatus) ? body.privacyStatus : "private";
-  if (!jobId || !title) return json(res, 400, { error: "Pilih video dan isi judul YouTube." });
+  if (!jobId) return json(res, 400, { error: "Pilih video jadi terlebih dahulu." });
   const jobs = await supabaseRest("render_jobs?select=id,title,status,output_path&user_id=eq." + encodeURIComponent(user.id) + "&id=eq." + encodeURIComponent(jobId));
   const job = jobs?.[0];
   if (!job || job.status !== "completed" || !job.output_path?.startsWith("gdrive:")) return json(res, 404, { error: "Video jadi tidak ditemukan atau file belum tersimpan di Google Drive." });
+  const instruments = await supabaseRest("youtube_instruments?select=id,title,description,tags,scheduled_at,status&user_id=eq." + encodeURIComponent(user.id) + "&job_id=eq." + encodeURIComponent(jobId));
+  const instrument = instruments?.[0];
+  if (!instrument) return json(res, 409, { error: "Buat dan simpan Instrumen YouTube terlebih dahulu." });
+  if (instrument.status !== "draft" && instrument.status !== "failed") return json(res, 409, { error: "Instrumen ini sudah diproses ke YouTube." });
+  const title = String(instrument.title || "").trim().slice(0, 100);
+  const description = String(instrument.description || "").trim().slice(0, 5000);
+  const tags = Array.isArray(instrument.tags) ? instrument.tags.filter(tag => typeof tag === "string").slice(0,30) : [];
+  const scheduledAt = new Date(instrument.scheduled_at);
+  if (!title || Number.isNaN(scheduledAt.getTime()) || scheduledAt.getTime() <= Date.now()) return json(res, 400, { error: "Judul dan jadwal tayang mendatang harus disimpan pada instrumen." });
   const [{ accessToken: youtubeToken }, { accessToken: driveToken }] = await Promise.all([getYoutubeAccessToken(user.id), getDriveAccessToken(user.id)]);
   const driveFileId = job.output_path.slice(7);
   const metadataResponse = await fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(driveFileId) + "?fields=id,name,size,mimeType", { headers: { Authorization: "Bearer " + driveToken } });
@@ -103,18 +109,19 @@ async function uploadStart(req, res) {
   const initResponse = await fetch("https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status", {
     method: "POST",
     headers: { Authorization: "Bearer " + youtubeToken, "Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Length": String(fileSize), "X-Upload-Content-Type": metadata.mimeType || "video/mp4" },
-    body: JSON.stringify({ snippet: { title, description, categoryId: "10" }, status: { privacyStatus, selfDeclaredMadeForKids: false } })
+    body: JSON.stringify({ snippet: { title, description, tags, categoryId: "10" }, status: { privacyStatus: "private", publishAt: scheduledAt.toISOString(), selfDeclaredMadeForKids: false } })
   });
   if (!initResponse.ok) throw new Error("YouTube tidak dapat menyiapkan upload (" + initResponse.status + "): " + (await initResponse.text()).slice(0, 400));
   const uploadUrl = initResponse.headers.get("location");
   if (!uploadUrl) throw new Error("YouTube tidak mengembalikan alamat upload.");
   const sessions = await supabaseRest("youtube_upload_sessions", {
     method: "POST", headers: { Prefer: "return=representation" },
-    body: JSON.stringify({ user_id: user.id, job_id: job.id, drive_file_id: driveFileId, upload_url: uploadUrl, file_size: fileSize, next_offset: 0, title, description, privacy_status: privacyStatus, status: "uploading" })
+    body: JSON.stringify({ user_id: user.id, job_id: job.id, instrument_id: instrument.id, drive_file_id: driveFileId, upload_url: uploadUrl, file_size: fileSize, next_offset: 0, title, description, tags, scheduled_at: scheduledAt.toISOString(), privacy_status: "private", status: "uploading" })
   });
   const session = sessions?.[0];
   if (!session?.id) throw new Error("Sesi upload tidak berhasil disimpan.");
-  return json(res, 200, { sessionId: session.id, fileSize, title });
+  await supabaseRest("youtube_instruments?id=eq." + encodeURIComponent(instrument.id) + "&user_id=eq." + encodeURIComponent(user.id), { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ status: "uploading", updated_at: new Date().toISOString() }) });
+  return json(res, 200, { sessionId: session.id, fileSize, title, scheduledAt: scheduledAt.toISOString() });
 }
 
 async function uploadChunk(req, res) {
@@ -162,9 +169,10 @@ async function uploadChunk(req, res) {
   });
   await supabaseRest("youtube_publications?on_conflict=user_id,job_id", {
     method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-    body: JSON.stringify({ user_id: user.id, job_id: session.job_id, youtube_video_id: videoId, title: session.title, privacy_status: session.privacy_status, youtube_url: youtubeUrl })
+    body: JSON.stringify({ user_id: user.id, job_id: session.job_id, youtube_video_id: videoId, title: session.title, privacy_status: session.privacy_status, youtube_url: youtubeUrl, tags: session.tags || [], scheduled_at: session.scheduled_at, publication_status: "scheduled" })
   });
-  return json(res, 200, { completed: true, progress: 100, videoId, youtubeUrl });
+  if (session.instrument_id) await supabaseRest("youtube_instruments?id=eq." + encodeURIComponent(session.instrument_id) + "&user_id=eq." + encodeURIComponent(user.id), { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ status: "scheduled", youtube_video_id: videoId, youtube_url: youtubeUrl, updated_at: new Date().toISOString() }) });
+  return json(res, 200, { completed: true, progress: 100, videoId, youtubeUrl, scheduledAt: session.scheduled_at });
 }
 
 module.exports = async function handler(req, res) {
