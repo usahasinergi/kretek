@@ -134,9 +134,12 @@ async function processJob(job) {
     const seconds = Number(job.duration_hours) * 3600;
     const args = ["-hide_banner","-y","-stream_loop","-1","-i",background];
     for (const audioFile of audioFiles) args.push("-i", audioFile);
-    const audioInputLabels = audioFiles.map((_, i) => "[" + (i + 1) + ":a]");
     if (audioFiles.length === 1) args.push("-map","0:v:0","-map","1:a:0");
-    else args.push("-filter_complex", audioInputLabels.join("") + "concat=n=" + audioFiles.length + ":v=0:a=1[aout]", "-map","0:v:0","-map","[aout]");
+    else {
+      const normalize = audioFiles.map((_, i) => "[" + (i + 1) + ":a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,asetpts=PTS-STARTPTS[a" + i + "]").join(";");
+      const labels = audioFiles.map((_, i) => "[a" + i + "]").join("");
+      args.push("-filter_complex", normalize + ";" + labels + "concat=n=" + audioFiles.length + ":v=0:a=1[aout]", "-map","0:v:0","-map","[aout]");
+    }
     args.push("-t",String(seconds),"-shortest",
       "-vf","scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30",
       "-c:v","libx264","-preset",process.env.FFMPEG_PRESET || "veryfast","-crf",process.env.FFMPEG_CRF || "23",
