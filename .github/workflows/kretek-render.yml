@@ -2,8 +2,6 @@ name: Kretek Render
 
 on:
   workflow_dispatch:
-  schedule:
-    - cron: "2/5 * * * *"
 
 concurrency:
   group: kretek-render
@@ -43,6 +41,4 @@ jobs:
           WORKER_ID: github-actions-${{ github.run_id }}
           FFMPEG_PRESET: veryfast
           FFMPEG_CRF: "23"
-          POLL_MS: "5000"
-          IDLE_EXIT_MS: "240000"
         run: node worker.js
