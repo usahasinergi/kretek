@@ -1,6 +1,9 @@
 import { createClient } from "@supabase/supabase-js";
 import { spawn } from "node:child_process";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { createReadStream } from "node:fs";
+import { stat } from "node:fs/promises";
+import { Upload } from "tus-js-client";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
@@ -41,6 +44,29 @@ function runFfmpeg(args, onProgress) {
     proc.on("close", code => code === 0 ? resolve() : reject(new Error("FFmpeg exit " + code + ": " + stderr.slice(-2500))));
   });
 }
+async function resumableUpload(localPath, objectPath, jobId) {
+  const fileInfo = await stat(localPath);
+  const projectId = new URL(URL).hostname.split(".")[0];
+  return new Promise((resolve, reject) => {
+    const upload = new Upload(createReadStream(localPath), {
+      endpoint: `https://${projectId}.storage.supabase.co/storage/v1/upload/resumable`,
+      uploadSize: fileInfo.size,
+      chunkSize: 6 * 1024 * 1024,
+      retryDelays: [0, 3000, 5000, 10000, 20000],
+      headers: { authorization: `Bearer ${SERVICE_KEY}`, apikey: SERVICE_KEY, "x-upsert": "false" },
+      uploadDataDuringCreation: true,
+      removeFingerprintOnSuccess: true,
+      metadata: { bucketName: BUCKET, objectName: objectPath, contentType: "video/mp4", cacheControl: "3600" },
+      onError: reject,
+      onProgress: (sent, total) => {
+        const pct = Math.min(99, 95 + Math.floor((sent / total) * 4));
+        update(jobId, { progress: pct }).catch(err => console.error("upload progress:", err.message));
+      },
+      onSuccess: () => resolve()
+    });
+    upload.start();
+  });
+}
 async function processJob(job) {
   const dir = await mkdtemp(join(tmpdir(), "kretek-"));
   const audio = join(dir, "audio.mp3"), background = join(dir, "background.mp4"), thumbnail = join(dir, "thumbnail"), output = join(dir, "finished.mp4");
@@ -64,12 +90,11 @@ async function processJob(job) {
       const pct = Math.min(98, Math.max(1, Math.floor(elapsed / seconds * 100)));
       if (pct > (job._lastProgress || 1)) { job._lastProgress = pct; await update(job.id, { progress: pct }).catch(err => console.error("progress update:",err.message)); }
     });
-    const bytes = await readFile(output);
     const outputPath = job.user_id + "/outputs/" + job.id + "-" + randomUUID() + ".mp4";
-    const { error: uploadError } = await db.storage.from(BUCKET).upload(outputPath, bytes, { contentType: "video/mp4", upsert: false });
-    if (uploadError) throw uploadError;
+    await resumableUpload(output, outputPath, job.id);
+    const outputBytes = (await stat(output)).size;
     await update(job.id, { status: "completed", progress: 100, output_path: outputPath, completed_at: new Date().toISOString(), error_message: null });
-    console.log("Completed", job.id, bytes.length, "bytes");
+    console.log("Completed", job.id, outputBytes, "bytes");
   } catch (error) {
     console.error("Job failed", job.id, error);
     await update(job.id, { status: "failed", error_message: String(error.message || error).slice(0,1000) }).catch(console.error);
