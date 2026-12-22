@@ -32,18 +32,35 @@ async function refreshQueueSilently(){
 function statusLabel(status){return ({draft:"Draft",queued:"Menunggu",processing:"Diproses",completed:"Selesai",failed:"Gagal",cancelled:"Dibatalkan"})[status]||status}
 function row(job,withProgress=false){return `<tr><td><b>${escapeHtml(job.title)}</b></td><td>${job.duration_hours} jam</td>${withProgress?`<td><div class="progress"><i style="width:${job.progress||0}%"></i></div><small>${job.progress||0}%</small></td>`:""}<td><span class="badge ${job.status}">${statusLabel(job.status)}</span></td><td>${fmtDate(job.created_at)}</td></tr>`}
 function escapeHtml(s){return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+let finishedThumbnailUrls=[];
+async function loadFinishedThumbnail(job,accessToken){
+  if(!job.thumbnail_path)return "";
+  if(job.thumbnail_path.startsWith("gdrive:")){
+    try{
+      const response=await fetch("/api/google-drive/thumbnail?id="+encodeURIComponent(job.thumbnail_path.slice(7)),{headers:{Authorization:"Bearer "+accessToken}});
+      if(!response.ok)throw new Error("HTTP "+response.status);
+      const blob=await response.blob();
+      if(!blob.type.startsWith("image/"))throw new Error("File thumbnail bukan gambar.");
+      const objectUrl=URL.createObjectURL(blob);finishedThumbnailUrls.push(objectUrl);return objectUrl;
+    }catch(error){console.warn("Thumbnail Google Drive tidak dapat dimuat:",job.title,error);return "";}
+  }
+  const {data,error}=await client.storage.from(BUCKET).createSignedUrl(job.thumbnail_path,3600);
+  if(error)console.warn("Thumbnail storage tidak dapat dimuat:",error.message);
+  return data?.signedUrl||"";
+}
 async function renderJobs(){
   const total=jobs.length,queue=jobs.filter(j=>["queued","processing"].includes(j.status)).length,done=jobs.filter(j=>j.status==="completed").length,failed=jobs.filter(j=>j.status==="failed").length;
   $("statTotal").textContent=total;$("statQueue").textContent=queue;$("statDone").textContent=done;$("statFailed").textContent=failed;
   $("recentRows").innerHTML=jobs.slice(0,6).map(j=>row(j)).join("")||'<tr><td colspan="4" class="empty">Belum ada produksi. Mulai dari Produksi Baru.</td></tr>';
   $("queueRows").innerHTML=jobs.filter(j=>["queued","processing","failed"].includes(j.status)).map(j=>row(j,true)).join("")||'<tr><td colspan="5" class="empty">Antrean masih kosong.</td></tr>';
+  finishedThumbnailUrls.forEach(url=>URL.revokeObjectURL(url));finishedThumbnailUrls=[];
+  const {data:{session:finishedSession}}=await client.auth.getSession();
   const finished=jobs.filter(j=>j.status==="completed");
   const cards=await Promise.all(finished.map(async j=>{
     let url="",thumb="";
     if(j.output_path?.startsWith("gdrive:"))url="https://drive.google.com/file/d/"+encodeURIComponent(j.output_path.slice(7))+"/view";
     else if(j.output_path){const {data}=await client.storage.from(BUCKET).createSignedUrl(j.output_path,3600);url=data?.signedUrl||"";}
-    if(j.thumbnail_path?.startsWith("gdrive:"))thumb="https://drive.google.com/thumbnail?id="+encodeURIComponent(j.thumbnail_path.slice(7))+"&sz=w1000";
-    else if(j.thumbnail_path){const {data}=await client.storage.from(BUCKET).createSignedUrl(j.thumbnail_path,3600);thumb=data?.signedUrl||"";}
+    thumb=await loadFinishedThumbnail(j,finishedSession?.access_token||"");
     const date=fmtDate(j.completed_at||j.updated_at||j.created_at);
     return `<article class="finished-card"><div class="finished-cover">${thumb?`<img src="${thumb}" alt="Thumbnail ${escapeHtml(j.title)}" loading="lazy">`:'<div class="finished-cover-placeholder"><span>▶</span><small>KRETEK STUDIO</small></div>'}<span class="finished-state"><i></i> SELESAI</span><span class="finished-duration">${j.duration_hours} JAM</span></div><div class="finished-info"><div class="eyebrow">VIDEO INSTRUMENTAL</div><h3>${escapeHtml(j.title)}</h3><div class="finished-meta"><span>◷ ${j.duration_hours} jam</span><span>▦ ${date}</span></div><div class="finished-actions">${url?`<a class="finished-open" href="${url}" target="_blank" rel="noopener"><span>▶</span> Buka video <b>↗</b></a>`:'<span class="finished-unavailable">Link video belum tersedia</span>'}</div></div></article>`;
   }));
