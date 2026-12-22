@@ -1,7 +1,8 @@
 import { createClient } from "@supabase/supabase-js";
 import { spawn } from "node:child_process";
 import { createReadStream, createWriteStream } from "node:fs";
-import { stat } from "node:fs/promises";
+import { stat, writeFile } from "node:fs/promises";
+import { Upload } from "tus-js-client";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -55,7 +56,7 @@ async function download(path, destination, accessToken) {
   }
   const { data, error } = await db.storage.from(BUCKET).download(path);
   if (error) throw error;
-  await import("node:fs/promises").then(fs => fs.writeFile(destination, Buffer.from(await data.arrayBuffer())));
+  await writeFile(destination, Buffer.from(await data.arrayBuffer()));
 }
 async function update(id, fields) {
   const { error } = await db.from("render_jobs").update({ ...fields, updated_at: new Date().toISOString() }).eq("id", id);
@@ -142,7 +143,6 @@ async function processJob(job) {
       const fileInfo = await stat(output);
       const projectId = new URL(URL).hostname.split(".")[0];
       await new Promise((resolve, reject) => {
-        const { Upload } = await import("tus-js-client");
         const upload = new Upload(createReadStream(output), {
           endpoint: `https://${projectId}.storage.supabase.co/storage/v1/upload/resumable`, uploadSize: fileInfo.size,
           chunkSize: 6 * 1024 * 1024, retryDelays: [0,3000,5000,10000,20000],
