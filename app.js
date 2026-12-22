@@ -15,10 +15,20 @@ $("authForm").addEventListener("submit",async(e)=>{e.preventDefault();const emai
 async function signOut(){await client.auth.signOut();currentUser=null;jobs=[];showAuth()}
 $("signOut").onclick=signOut;$("settingsSignOut").onclick=signOut;
 client.auth.onAuthStateChange((_event,session)=>{if(session?.user&&!currentUser)showApp(session.user);else if(!session?.user&&currentUser){currentUser=null;showAuth()}});
-function navigate(page){document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id==="page-"+page));document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.page===page));const names={dashboard:"Dashboard",production:"Produksi",queue:"Antrean Produksi",finished:"Video Jadi",settings:"Pengaturan"};$("pageTitle").textContent=names[page];$("pageCrumb").textContent=names[page];if(page!=="production")loadJobs()}
+let queueRefreshTimer=null;
+function navigate(page){document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id==="page-"+page));document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.page===page));const names={dashboard:"Dashboard",production:"Produksi",queue:"Antrean Produksi",finished:"Video Jadi",settings:"Pengaturan"};$("pageTitle").textContent=names[page];$("pageCrumb").textContent=names[page];if(queueRefreshTimer){clearInterval(queueRefreshTimer);queueRefreshTimer=null;}if(page!=="production")loadJobs();if(page==="queue"){refreshQueueSilently();queueRefreshTimer=setInterval(refreshQueueSilently,15000);}}
 $("mainNav").addEventListener("click",e=>{const btn=e.target.closest("[data-page]");if(btn)navigate(btn.dataset.page)});
 document.querySelectorAll("[data-goto]").forEach(btn=>btn.addEventListener("click",()=>navigate(btn.dataset.goto)));
 async function loadJobs(){if(!currentUser)return;const {data,error}=await client.from("render_jobs").select("*").order("created_at",{ascending:false}).limit(100);if(error){console.error(error);return}jobs=data||[];renderJobs()}
+async function refreshQueueSilently(){
+  if(!currentUser||$("page-queue")?.classList.contains("active")!==true)return;
+  const {data,error}=await client.from("render_jobs").select("*").order("created_at",{ascending:false}).limit(100);
+  if(error){console.warn("Pembaruan antrean gagal:",error);return;}
+  jobs=data||[];
+  const nextRows=jobs.filter(j=>["queued","processing","failed"].includes(j.status)).map(j=>row(j,true)).join("")||'<tr><td colspan="5" class="empty">Antrean masih kosong.</td></tr>';
+  const body=$("queueRows");
+  if(body&&body.innerHTML!==nextRows)body.innerHTML=nextRows;
+}
 function statusLabel(status){return ({draft:"Draft",queued:"Menunggu",processing:"Diproses",completed:"Selesai",failed:"Gagal",cancelled:"Dibatalkan"})[status]||status}
 function row(job,withProgress=false){return `<tr><td><b>${escapeHtml(job.title)}</b></td><td>${job.duration_hours} jam</td>${withProgress?`<td><div class="progress"><i style="width:${job.progress||0}%"></i></div><small>${job.progress||0}%</small></td>`:""}<td><span class="badge ${job.status}">${statusLabel(job.status)}</span></td><td>${fmtDate(job.created_at)}</td></tr>`}
 function escapeHtml(s){return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
