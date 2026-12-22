@@ -8,7 +8,7 @@ const fmtDate = (value) => new Date(value).toLocaleString("id-ID",{dateStyle:"me
 const fmtDuration = (seconds) => { if(!seconds) return "—"; const h=Math.floor(seconds/3600),m=Math.floor(seconds%3600/60); return h ? h+"j "+m+"m" : m+" menit"; };
 function toast(message){const el=$("toast");el.textContent=message;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2800)}
 function setAuthMessage(message,isError=false){$("authMessage").textContent=message;$("authMessage").style.color=isError?"#f18a8a":"#f0c58b"}
-function showApp(user){currentUser=user;$("authView").classList.add("hidden");$("appView").classList.remove("hidden");$("userEmail").textContent=user.email;$("settingsEmail").textContent=user.email;$("userAvatar").textContent=(user.email||"K").slice(0,1).toUpperCase();loadJobs()}
+function showApp(user){currentUser=user;$("authView").classList.add("hidden");$("appView").classList.remove("hidden");$("userEmail").textContent=user.email;$("settingsEmail").textContent=user.email;$("userAvatar").textContent=(user.email||"K").slice(0,1).toUpperCase();loadJobs();loadDriveStatus()}
 function showAuth(){$("appView").classList.add("hidden");$("authView").classList.remove("hidden")}
 $("authToggle").addEventListener("click",()=>{signupMode=!signupMode;$("authSubmit").textContent=signupMode?"Buat Akun":"Masuk";$("authToggle").textContent=signupMode?"Sudah punya akun? Masuk":"Belum punya akun? Daftar";$("authPassword").autocomplete=signupMode?"new-password":"current-password";setAuthMessage("")});
 $("authForm").addEventListener("submit",async(e)=>{e.preventDefault();const email=$("authEmail").value.trim(),password=$("authPassword").value;$("authSubmit").disabled=true;try{const result=signupMode?await client.auth.signUp({email,password}):await client.auth.signInWithPassword({email,password});if(result.error)throw result.error;if(signupMode&&!result.data.session){setAuthMessage("Akun dibuat. Periksa email untuk konfirmasi sebelum masuk.");}else if(result.data.user)showApp(result.data.user)}catch(err){setAuthMessage(err.message||"Tidak dapat memproses akun.",true)}finally{$("authSubmit").disabled=false}});
@@ -33,3 +33,52 @@ $("productionForm").addEventListener("submit",async(e)=>{e.preventDefault();if(!
 try{const [audioSeconds,videoSeconds]=await Promise.all([getMediaDuration(audio),getMediaDuration(video)]);if(videoSeconds<6||videoSeconds>11)throw new Error("Durasi klip latar harus sekitar 6–11 detik.");const targetSeconds=duration*3600;if(Math.abs(audioSeconds-targetSeconds)>5)throw new Error("Durasi MP3 "+fmtDuration(audioSeconds)+" belum sesuai target "+duration+" jam. Selisih maksimal 5 detik.");message.textContent="Mengunggah file ke penyimpanan...";
 const [audioPath,thumbPath,videoPath]=await Promise.all([uploadFile(audio,"audio"),uploadFile(thumb,"thumbnail"),uploadFile(video,"background")]);const title=$("projectTitle").value.trim()||audio.name.replace(/\.mp3$/i,"");const {error}=await client.from("render_jobs").insert({user_id:currentUser.id,title,audio_path:audioPath,thumbnail_path:thumbPath,background_path:videoPath,duration_hours:duration,audio_duration_seconds:Math.round(audioSeconds),status:"queued"});if(error)throw error;message.textContent="Proyek berhasil masuk antrean. Mesin render akan memproses setelah integrasi diaktifkan.";toast("Produksi ditambahkan ke antrean");$("productionForm").reset();$("audioMeta").textContent="Pilih file musik utama (MP3)";$("thumbMeta").textContent="JPG, PNG atau WEBP";$("videoMeta").textContent="Klip pendek 6–11 detik, MP4 disarankan";await loadJobs();navigate("queue")}catch(err){message.textContent=err.message||"Gagal membuat proyek.";message.style.color="#f18a8a"}finally{button.disabled=false;button.innerHTML='Tambahkan ke Antrean <span>→</span>'}});
 (async()=>{const {data}=await client.auth.getSession();if(data.session?.user)showApp(data.session.user);else showAuth()})();
+
+
+async function driveApi(path,method="GET"){
+  const {data:{session}}=await client.auth.getSession();
+  if(!session)throw new Error("Sesi login berakhir. Silakan masuk kembali.");
+  const response=await fetch(path,{method,headers:{Authorization:"Bearer "+session.access_token}});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(data.error||"Permintaan Google Drive gagal.");
+  return data;
+}
+async function loadDriveStatus(){
+  if(!currentUser)return;
+  const title=$("driveStatusTitle"),detail=$("driveStatusDetail"),connect=$("connectGoogleDrive"),disconnect=$("disconnectGoogleDrive"),message=$("driveMessage");
+  if(!title)return;
+  try{
+    const status=await driveApi("/api/google-drive/status");
+    if(status.connected){
+      title.textContent="Google Drive terhubung";
+      detail.textContent=status.email||"Akun Google tersambung";
+      connect.textContent="Hubungkan ulang Google Drive";
+      disconnect.style.display="inline-block";
+    }else{
+      title.textContent="Belum terhubung";
+      detail.textContent="Hubungkan akun Google Drive pribadi Anda.";
+      connect.textContent="Hubungkan Google Drive";
+      disconnect.style.display="none";
+    }
+    message.textContent="";
+  }catch(error){
+    title.textContent="Menunggu konfigurasi";
+    detail.textContent=error.message;
+    connect.textContent="Hubungkan Google Drive";
+    disconnect.style.display="none";
+  }
+}
+$("connectGoogleDrive").addEventListener("click",async()=>{
+  const button=$("connectGoogleDrive"),message=$("driveMessage");
+  button.disabled=true;button.textContent="Menghubungkan...";
+  try{const result=await driveApi("/api/google-drive/start","POST");if(!result.authUrl)throw new Error("Alamat otorisasi Google tidak diterima.");window.location.href=result.authUrl;}
+  catch(error){message.textContent=error.message;button.disabled=false;button.textContent="Hubungkan Google Drive";}
+});
+$("disconnectGoogleDrive").addEventListener("click",async()=>{
+  if(!confirm("Putuskan koneksi Google Drive dari Kretek?"))return;
+  const button=$("disconnectGoogleDrive"),message=$("driveMessage");
+  button.disabled=true;
+  try{await driveApi("/api/google-drive/disconnect","POST");toast("Koneksi Google Drive diputuskan");await loadDriveStatus();}
+  catch(error){message.textContent=error.message;}
+  finally{button.disabled=false;}
+});
