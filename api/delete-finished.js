@@ -93,7 +93,16 @@ module.exports = async function handler(req, res) {
     }
     await deleteStorageFiles(storagePaths);
 
-    // render_jobs menghapus instrumen, publikasi, dan sesi upload terkait melalui FK CASCADE.
+    // Hapus relasi terlebih dahulu; data YouTube di platform YouTube tetap dibiarkan.
+    await supabaseRest("youtube_upload_sessions?job_id=eq." + encodeURIComponent(jobId) + "&user_id=eq." + encodeURIComponent(user.id), {
+      method: "DELETE", headers: { Prefer: "return=minimal" }
+    });
+    await supabaseRest("youtube_instruments?job_id=eq." + encodeURIComponent(jobId) + "&user_id=eq." + encodeURIComponent(user.id), {
+      method: "DELETE", headers: { Prefer: "return=minimal" }
+    });
+    await supabaseRest("youtube_publications?job_id=eq." + encodeURIComponent(jobId) + "&user_id=eq." + encodeURIComponent(user.id), {
+      method: "DELETE", headers: { Prefer: "return=minimal" }
+    });
     await supabaseRest("render_jobs?id=eq." + encodeURIComponent(jobId) + "&user_id=eq." + encodeURIComponent(user.id), {
       method: "DELETE",
       headers: { Prefer: "return=minimal" }
