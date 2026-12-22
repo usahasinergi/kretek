@@ -87,6 +87,14 @@
     </section>
     <section id="page-settings" class="page">
       <div class="page-intro"><div class="eyebrow">CONFIGURATION</div><h1>Pengaturan</h1><p class="muted">Pengaturan koneksi studio dan mesin render.</p></div>
+      <div class="form-panel settings-wide" id="googleDrivePanel">
+        <h3>Google Drive pribadi</h3>
+        <p class="muted">Hubungkan Google Drive untuk menyimpan bahan produksi dan hasil video Kretek.</p>
+        <div class="engine-status"><i id="driveStatusDot"></i><div><b id="driveStatusTitle">Memeriksa koneksi...</b><small id="driveStatusDetail">Status koneksi Google Drive</small></div></div>
+        <button class="primary" id="connectGoogleDrive" style="margin-top:16px">Hubungkan Google Drive</button>
+        <button class="ghost" id="disconnectGoogleDrive" style="display:none;margin-left:14px">Putuskan koneksi</button>
+        <div id="driveMessage" class="message"></div>
+      </div>
       <div class="form-panel settings-wide"><h3>Koneksi mesin render</h3><p class="muted">Alamat API mesin render diatur di sisi server/Edge Function, bukan disimpan di browser.</p><div class="engine-status"><i></i><div><b id="engineStatus">Belum terhubung</b><small>Adapter render belum dipasang.</small></div></div><p class="muted small">Setelah endpoint mesin render tersedia, integrasi akan menerima file audio, thumbnail, klip latar, dan durasi target; lalu mengirim status progres kembali ke Kretek.</p></div>
       <div class="form-panel settings-wide"><h3>Akun</h3><p class="muted" id="settingsEmail">-</p><button class="ghost" id="settingsSignOut">Keluar dari akun</button></div>
     </section>
