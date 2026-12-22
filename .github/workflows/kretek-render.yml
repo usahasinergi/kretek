@@ -11,7 +11,7 @@ concurrency:
 
 jobs:
   render:
-    name: Process one queued render
+    name: Monitor and process render queue
     runs-on: ubuntu-latest
     timeout-minutes: 350
     steps:
@@ -32,7 +32,7 @@ jobs:
         working-directory: render-worker
         run: npm install --omit=dev
 
-      - name: Process one queued Kretek render
+      - name: Monitor Kretek render queue
         working-directory: render-worker
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
@@ -42,4 +42,6 @@ jobs:
           KRETEK_SERVER_SECRET: ${{ secrets.KRETEK_SERVER_SECRET }}
           FFMPEG_PRESET: veryfast
           FFMPEG_CRF: "23"
-        run: node worker.js --once
+          POLL_MS: "5000"
+          IDLE_EXIT_MS: "350000"
+        run: node worker.js
