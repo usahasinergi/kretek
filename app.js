@@ -2,7 +2,7 @@ const SUPABASE_URL = "https://vcvqtwpwlknpxyzfjyck.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_O1sAJWL-wkBxEE37rIeiXw_nb9RvYDM";
 const BUCKET = "kretek-media";
 const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
-let currentUser = null, jobs = [], signupMode = false;
+let currentUser = null, jobs = [], signupMode = false, youtubeInstruments = {};
 const $ = (id) => document.getElementById(id);
 const fmtDate = (value) => new Date(value).toLocaleString("id-ID",{dateStyle:"medium",timeStyle:"short"});
 const fmtDuration = (seconds) => { if(!seconds) return "—"; const h=Math.floor(seconds/3600),m=Math.floor(seconds%3600/60); return h ? h+"j "+m+"m" : m+" menit"; };
@@ -19,7 +19,7 @@ let queueRefreshTimer=null;
 function navigate(page){document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id==="page-"+page));document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.page===page));const names={dashboard:"Dashboard",production:"Produksi",queue:"Antrean Produksi",finished:"Video Jadi",settings:"Pengaturan"};$("pageTitle").textContent=names[page];$("pageCrumb").textContent=names[page];if(queueRefreshTimer){clearInterval(queueRefreshTimer);queueRefreshTimer=null;}if(page!=="production")loadJobs();if(page==="queue"){refreshQueueSilently();queueRefreshTimer=setInterval(refreshQueueSilently,15000);}}
 $("mainNav").addEventListener("click",e=>{const btn=e.target.closest("[data-page]");if(btn)navigate(btn.dataset.page)});
 document.querySelectorAll("[data-goto]").forEach(btn=>btn.addEventListener("click",()=>navigate(btn.dataset.goto)));
-async function loadJobs(){if(!currentUser)return;const {data,error}=await client.from("render_jobs").select("*").order("created_at",{ascending:false}).limit(100);if(error){console.error(error);return}jobs=data||[];renderJobs()}
+async function loadJobs(){if(!currentUser)return;const {data,error}=await client.from("render_jobs").select("*").order("created_at",{ascending:false}).limit(100);if(error){console.error(error);return}jobs=data||[];await loadYoutubeInstruments();renderJobs()}
 async function refreshQueueSilently(){
   if(!currentUser||$("page-queue")?.classList.contains("active")!==true)return;
   const {data,error}=await client.from("render_jobs").select("*").order("created_at",{ascending:false}).limit(100);
@@ -61,7 +61,7 @@ function renderJobs(){
   grid.innerHTML=finished.map(j=>{
     const outputUrl=j.output_path?.startsWith("gdrive:")?"https://drive.google.com/file/d/"+encodeURIComponent(j.output_path.slice(7))+"/view":"";
     const date=fmtDate(j.completed_at||j.updated_at||j.created_at);
-    return `<article class="finished-card" data-finished-id="${escapeHtml(j.id)}"><div class="finished-cover"><div class="finished-cover-placeholder"><span>▶</span><small>KRETEK STUDIO</small></div><span class="finished-state"><i></i> SELESAI</span><span class="finished-duration">${j.duration_hours} JAM</span></div><div class="finished-info"><div class="eyebrow">VIDEO INSTRUMENTAL</div><h3>${escapeHtml(j.title)}</h3><div class="finished-meta"><span>◷ ${j.duration_hours} jam</span><span>▦ ${date}</span></div><div class="finished-actions">${outputUrl?`<a class="finished-open" href="${outputUrl}" target="_blank" rel="noopener"><span>▶</span> Buka video <b>↗</b></a>`:'<span class="finished-unavailable">Link video belum tersedia</span>'}<button type="button" class="finished-youtube-btn" data-youtube-job="${escapeHtml(j.id)}">▶ Buat Instrumen YouTube</button></div></div></article>`;
+    return `<article class="finished-card" data-finished-id="${escapeHtml(j.id)}"><div class="finished-cover"><div class="finished-cover-placeholder"><span>▶</span><small>KRETEK STUDIO</small></div><span class="finished-state"><i></i> SELESAI</span><span class="finished-duration">${j.duration_hours} JAM</span></div><div class="finished-info"><div class="eyebrow">VIDEO INSTRUMENTAL</div><h3>${escapeHtml(j.title)}</h3><div class="finished-meta"><span>◷ ${j.duration_hours} jam</span><span>▦ ${date}</span></div><div class="finished-actions">${outputUrl?`<a class="finished-open" href="${outputUrl}" target="_blank" rel="noopener"><span>▶</span> Buka video <b>↗</b></a>`:'<span class="finished-unavailable">Link video belum tersedia</span>'}${youtubeInstruments[j.id] ? `<button type="button" class="finished-youtube-btn" data-youtube-job="${escapeHtml(j.id)}">✎ Edit Instrumen</button><button type="button" class="finished-youtube-btn" data-youtube-upload="${escapeHtml(j.id)}" ${["scheduled","published","uploading"].includes(youtubeInstruments[j.id].status)?"disabled":""}>${youtubeInstruments[j.id].status==="scheduled"?"✓ Terjadwal di YouTube":youtubeInstruments[j.id].status==="published"?"✓ Sudah di YouTube":youtubeInstruments[j.id].status==="uploading"?"Sedang upload...":"↑ Upload ke YouTube"}</button>` : `<button type="button" class="finished-youtube-btn" data-youtube-job="${escapeHtml(j.id)}">▶ Buat Instrumen YouTube</button>`}</div></div></article>`;
   }).join("");
   (async()=>{
     let accessToken="";
@@ -183,7 +183,17 @@ $("disconnectYoutube").addEventListener("click",async()=>{
   catch(error){message.textContent=error.message;}
   finally{button.disabled=false;}
 });
+async function loadYoutubeInstruments(){
+  if(!currentUser)return;
+  const {data,error}=await client.from("youtube_instruments").select("*").eq("user_id",currentUser.id);
+  if(error){console.warn("Instrumen YouTube belum dapat dimuat:",error.message);youtubeInstruments={};return;}
+  youtubeInstruments=Object.fromEntries((data||[]).map(item=>[item.job_id,item]));
+}
 let activeYoutubeJobId=null;
+function toLocalDateTime(value){
+  const date=value?new Date(value):new Date(Date.now()+24*60*60*1000);
+  return new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString().slice(0,16);
+}
 function openYoutubeModal(jobId){
   const job=jobs.find(item=>item.id===jobId);
   if(!job)return;
@@ -192,15 +202,26 @@ function openYoutubeModal(jobId){
     navigate("settings");
     return;
   }
+  const instrument=youtubeInstruments[jobId];
+  if(instrument&&["scheduled","published","uploading"].includes(instrument.status)){
+    toast(instrument.status==="scheduled"?"Video sudah dijadwalkan di YouTube.":"Instrumen sudah diproses ke YouTube.");
+    return;
+  }
   activeYoutubeJobId=jobId;
-  $("youtubeVideoTitle").value=job.title||"";
-  $("youtubeVideoDescription").value="Video instrumental: "+(job.title||"")+"\n\nMusik instrumental untuk menemani aktivitas dan relaksasi.";
-  $("youtubePrivacy").value="private";
+  $("youtubeModalTitle").textContent=instrument?"Edit Instrumen YouTube":"Buat Instrumen YouTube";
+  $("youtubeModalDescription").textContent="Simpan judul, deskripsi, tag, dan jadwal tayang. Video belum dikirim ke YouTube sampai Anda menekan Upload ke YouTube.";
+  $("youtubeVideoTitle").value=instrument?.title||job.title||"";
+  $("youtubeVideoDescription").value=instrument?.description||("Video instrumental: "+(job.title||"")+"\n\nMusik instrumental untuk menemani aktivitas dan relaksasi.");
+  $("youtubeVideoTags").value=(instrument?.tags||[]).join(", ");
+  $("youtubeScheduledAt").value=toLocalDateTime(instrument?.scheduled_at);
   $("youtubeUploadMessage").textContent="";
   $("youtubeUploadProgressWrap").classList.add("hidden");
   $("youtubeUploadProgressBar").style.width="0%";
+  $("saveYoutubeInstrument").disabled=false;
+  $("saveYoutubeInstrument").textContent=instrument?"Simpan Perubahan":"Simpan Instrumen";
+  $("startYoutubeUpload").style.display=instrument?"inline-flex":"none";
   $("startYoutubeUpload").disabled=false;
-  $("startYoutubeUpload").textContent="Unggah ke YouTube →";
+  $("startYoutubeUpload").textContent="Upload ke YouTube →";
   $("youtubeUploadModal").classList.remove("hidden");
 }
 function closeYoutubeModal(){
@@ -211,36 +232,66 @@ $("closeYoutubeModal").addEventListener("click",closeYoutubeModal);
 $("cancelYoutubeUpload").addEventListener("click",closeYoutubeModal);
 $("youtubeUploadModal").addEventListener("click",event=>{if(event.target===$("youtubeUploadModal"))closeYoutubeModal()});
 $("finishedGrid").addEventListener("click",event=>{
-  const button=event.target.closest("[data-youtube-job]");
-  if(!button)return;
-  openYoutubeModal(button.dataset.youtubeJob);
+  const editButton=event.target.closest("[data-youtube-job]");
+  const uploadButton=event.target.closest("[data-youtube-upload]");
+  if(editButton)openYoutubeModal(editButton.dataset.youtubeJob);
+  else if(uploadButton)openYoutubeModal(uploadButton.dataset.youtubeUpload);
 });
-$("youtubeUploadForm").addEventListener("submit",async event=>{
+$("youtubeInstrumentForm").addEventListener("submit",async event=>{
   event.preventDefault();
   if(!activeYoutubeJobId)return;
-  const button=$("startYoutubeUpload"),message=$("youtubeUploadMessage"),progressWrap=$("youtubeUploadProgressWrap");
-  button.disabled=true;button.textContent="Menyiapkan upload...";
-  progressWrap.classList.remove("hidden");message.textContent="Membuat sesi upload YouTube...";
+  const button=$("saveYoutubeInstrument"),message=$("youtubeUploadMessage");
+  const title=$("youtubeVideoTitle").value.trim();
+  const description=$("youtubeVideoDescription").value.trim();
+  const tags=[...new Set($("youtubeVideoTags").value.split(",").map(tag=>tag.trim()).filter(Boolean))].slice(0,30);
+  const localSchedule=$("youtubeScheduledAt").value;
+  const scheduledAt=localSchedule?new Date(localSchedule):null;
+  if(!title){message.textContent="Judul YouTube wajib diisi.";return;}
+  if(!scheduledAt||Number.isNaN(scheduledAt.getTime())||scheduledAt.getTime()<=Date.now()){
+    message.textContent="Tanggal dan jam tayang harus diatur pada waktu mendatang.";return;
+  }
+  button.disabled=true;button.textContent="Menyimpan...";
   try{
-    const started=await youtubeApi("/api/youtube?action=upload-start","POST",{
-      jobId:activeYoutubeJobId,title:$("youtubeVideoTitle").value.trim(),
-      description:$("youtubeVideoDescription").value.trim(),privacyStatus:$("youtubePrivacy").value
-    });
+    const payload={user_id:currentUser.id,job_id:activeYoutubeJobId,title,description,tags,scheduled_at:scheduledAt.toISOString(),status:"draft",updated_at:new Date().toISOString()};
+    const {data,error}=await client.from("youtube_instruments").upsert(payload,{onConflict:"user_id,job_id"}).select("*").single();
+    if(error)throw error;
+    youtubeInstruments[activeYoutubeJobId]=data;
+    toast("Instrumen YouTube berhasil disimpan");
+    closeYoutubeModal();renderJobs();
+  }catch(error){message.textContent=error.message||"Instrumen gagal disimpan.";}
+  finally{button.disabled=false;button.textContent="Simpan Instrumen";}
+});
+$("startYoutubeUpload").addEventListener("click",async()=>{
+  if(!activeYoutubeJobId)return;
+  const button=$("startYoutubeUpload"),saveButton=$("saveYoutubeInstrument"),message=$("youtubeUploadMessage"),progressWrap=$("youtubeUploadProgressWrap");
+  saveButton.disabled=true;button.disabled=true;button.textContent="Menyiapkan upload...";
+  progressWrap.classList.remove("hidden");message.textContent="Memastikan instrumen tersimpan...";
+  try{
+    const title=$("youtubeVideoTitle").value.trim();
+    const description=$("youtubeVideoDescription").value.trim();
+    const tags=[...new Set($("youtubeVideoTags").value.split(",").map(tag=>tag.trim()).filter(Boolean))].slice(0,30);
+    const schedule=new Date($("youtubeScheduledAt").value);
+    if(!title||Number.isNaN(schedule.getTime())||schedule.getTime()<=Date.now())throw new Error("Lengkapi judul dan jadwal tayang pada waktu mendatang.");
+    const {data:instrument,error:saveError}=await client.from("youtube_instruments").upsert({user_id:currentUser.id,job_id:activeYoutubeJobId,title,description,tags,scheduled_at:schedule.toISOString(),status:"draft",updated_at:new Date().toISOString()},{onConflict:"user_id,job_id"}).select("*").single();
+    if(saveError)throw saveError;
+    youtubeInstruments[activeYoutubeJobId]=instrument;
+    message.textContent="Membuat sesi upload terjadwal di YouTube...";
+    const started=await youtubeApi("/api/youtube?action=upload-start","POST",{jobId:activeYoutubeJobId});
     let result={completed:false,progress:0};
     while(!result.completed){
       result=await youtubeApi("/api/youtube?action=upload-chunk","POST",{sessionId:started.sessionId});
       const pct=Math.max(0,Math.min(100,result.progress||0));
       $("youtubeUploadProgressBar").style.width=pct+"%";
       $("youtubeUploadProgressText").textContent=pct+"%";
-      message.textContent=result.completed?"Video berhasil diunggah ke YouTube.":"Mengunggah video ke YouTube... "+pct+"%";
+      message.textContent=result.completed?"Video berhasil diunggah dan dijadwalkan di YouTube.":"Mengunggah video ke YouTube... "+pct+"%";
     }
-    message.innerHTML='Selesai. <a href="'+escapeHtml(result.youtubeUrl)+'" target="_blank" rel="noopener">Buka video YouTube ↗</a>';
-    button.textContent="Selesai";
-    toast("Video berhasil diunggah ke YouTube");
-    await loadYoutubeStatus();
+    message.innerHTML='Berhasil dijadwalkan. <a href="'+escapeHtml(result.youtubeUrl)+'" target="_blank" rel="noopener">Buka YouTube Studio ↗</a>';
+    button.textContent="Terjadwal";
+    toast("Video berhasil dikirim ke YouTube sesuai jadwal");
+    await loadYoutubeInstruments();renderJobs();
   }catch(error){
     message.textContent=error.message||"Upload YouTube gagal.";
-    button.disabled=false;button.textContent="Coba lagi";
+    saveButton.disabled=false;button.disabled=false;button.textContent="Coba lagi";
   }
 });
 function showYoutubeCallbackMessage(){
