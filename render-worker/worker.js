@@ -110,6 +110,11 @@ async function uploadDriveOutput(localPath, folderId, accessToken) {
   });
 }
 async function processJob(job) {
+  if (Number(job.duration_hours) === 8) {
+    await update(job.id, { status: "failed", error_message: "Akun harus di-upgrade untuk menggunakan durasi 8 jam. Durasi maksimal saat ini 6 jam." });
+    console.warn("Blocked 8-hour job; account upgrade required:", job.id);
+    return;
+  }
   const dir = await mkdtemp(join(tmpdir(), "kretek-"));
   const audio = join(dir, "audio.mp3"), background = join(dir, "background.mp4"), thumbnail = join(dir, "thumbnail"), output = join(dir, "finished.mp4");
   try {
