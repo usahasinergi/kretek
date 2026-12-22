@@ -187,6 +187,11 @@ let activeYoutubeJobId=null;
 function openYoutubeModal(jobId){
   const job=jobs.find(item=>item.id===jobId);
   if(!job)return;
+  if($("youtubeStatusTitle").textContent!=="YouTube terhubung"){
+    toast("Hubungkan YouTube terlebih dahulu di menu Pengaturan.");
+    navigate("settings");
+    return;
+  }
   activeYoutubeJobId=jobId;
   $("youtubeVideoTitle").value=job.title||"";
   $("youtubeVideoDescription").value="Video instrumental: "+(job.title||"")+"\n\nMusik instrumental untuk menemani aktivitas dan relaksasi.";
