@@ -71,7 +71,7 @@ function renderJobs(){
         if(j.output_path&&!j.output_path.startsWith("gdrive:")){
           const {data}=await client.storage.from(BUCKET).createSignedUrl(j.output_path,3600);
           const link=document.querySelector('[data-finished-id="'+j.id+'"] .finished-actions');
-          if(link&&data?.signedUrl)link.innerHTML='<a class="finished-open" href="'+data.signedUrl+'" target="_blank" rel="noopener"><span>▶</span> Buka video <b>↗</b></a>';
+          const unavailable=link?.querySelector(".finished-unavailable");if(unavailable&&data?.signedUrl)unavailable.outerHTML='<a class="finished-open" href="'+data.signedUrl+'" target="_blank" rel="noopener"><span>▶</span> Buka video <b>↗</b></a>';
         }
         const thumb=await loadFinishedThumbnail(j,accessToken);
         if(!thumb)return;
