@@ -207,7 +207,7 @@ function toLocalDateTime(value){
   const date=value?new Date(value):new Date(Date.now()+24*60*60*1000);
   return new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString().slice(0,16);
 }
-function openYoutubeModal(jobId){
+async function openYoutubeModal(jobId){
   const job=jobs.find(item=>item.id===jobId);
   if(!job)return;
   if($("youtubeStatusTitle").textContent!=="YouTube terhubung"){
