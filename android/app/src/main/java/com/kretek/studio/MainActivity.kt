@@ -1,10 +1,15 @@
 package com.kretek.studio
 
 import android.content.Intent
+import android.content.Context
+import android.media.MediaMetadataRetriever
+import android.provider.OpenableColumns
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -22,6 +27,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -32,6 +38,8 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
+import java.io.File
+import java.io.FileOutputStream
 
 private const val SUPABASE_URL = "https://vcvqtwpwlknpxyzfjyck.supabase.co"
 private const val SUPABASE_KEY = "sb_publishable_O1sAJWL-wkBxEE37rIeiXw_nb9RvYDM"
@@ -63,7 +71,21 @@ private fun KretekApp(openUrl:(String)->Unit) {
     var error by remember { mutableStateOf("") }
     var jobs by remember { mutableStateOf<List<RenderJob>>(emptyList()) }
     var page by remember { mutableStateOf("dashboard") }
+    var projectTitle by remember { mutableStateOf("") }
+    val selectedAudios = remember { mutableStateListOf<Uri?>(null, null, null, null, null) }
+    var selectedAudioIndex by remember { mutableIntStateOf(0) }
+    var thumbnailUri by remember { mutableStateOf<Uri?>(null) }
+    var backgroundUri by remember { mutableStateOf<Uri?>(null) }
+    var durationHours by remember { mutableIntStateOf(1) }
+    var productionBusy by remember { mutableStateOf(false) }
+    var productionMessage by remember { mutableStateOf("") }
+    val context = LocalContext.current
     val scope= rememberCoroutineScope()
+    val audioPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) selectedAudios[selectedAudioIndex] = uri
+    }
+    val thumbnailPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> thumbnailUri = uri }
+    val backgroundPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> backgroundUri = uri }
 
     fun refresh() {
         val current=token ?: return
@@ -156,17 +178,62 @@ private fun KretekApp(openUrl:(String)->Unit) {
                             }
                             "production" -> {
                                 Section("Produksi baru")
-                                Card(colors=CardDefaults.cardColors(containerColor=panel),shape=RoundedCornerShape(18.dp)) {
-                                    Column(Modifier.padding(18.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-                                        Icon(Icons.Default.LibraryMusic,null,tint=gold,modifier=Modifier.size(34.dp))
-                                        Text("Form produksi native sedang disiapkan",color=Color.White,fontWeight=FontWeight.Bold,fontSize=18.sp)
-                                        Text("Tahap berikutnya akan ditambahkan pemilihan 1–5 audio, thumbnail, video latar, durasi, lalu pengiriman ke mesin render KRETEK yang sudah ada. Render tetap berlangsung di server, bukan di HP.",color=muted,fontSize=13.sp)
+                                Text("Unggah bahan produksi ke Google Drive yang sudah terhubung.",color=muted,fontSize=13.sp)
+                                Spacer(Modifier.height(10.dp))
+                                OutlinedTextField(value=projectTitle,onValueChange={projectTitle=it},label={Text("Nama proyek")},singleLine=true,modifier=Modifier.fillMaxWidth())
+                                Spacer(Modifier.height(10.dp))
+                                Text("Audio (1–5 file)",color=gold,fontWeight=FontWeight.Bold)
+                                selectedAudios.forEachIndexed { index, uri ->
+                                    Card(colors=CardDefaults.cardColors(containerColor=panel),shape=RoundedCornerShape(12.dp),modifier=Modifier.fillMaxWidth().padding(vertical=3.dp)) {
+                                        Row(Modifier.fillMaxWidth().padding(10.dp),verticalAlignment=Alignment.CenterVertically) {
+                                            Column(Modifier.weight(1f)) {
+                                                Text("Audio ${index+1}",color=Color.White,fontWeight=FontWeight.SemiBold)
+                                                Text(uri?.let { displayName(context,it) } ?: if(index==0) "Wajib dipilih" else "Opsional",color=muted,fontSize=11.sp,maxLines=1)
+                                            }
+                                            TextButton(onClick={selectedAudioIndex=index;audioPicker.launch(arrayOf("audio/*"))}) { Text(if(uri==null)"Pilih" else "Ganti",color=gold) }
+                                        }
+                                    }
+                                }
+                                Spacer(Modifier.height(10.dp))
+                                Text("Thumbnail YouTube",color=gold,fontWeight=FontWeight.Bold)
+                                FilePickerRow(thumbnailUri?.let{displayName(context,it)} ?: "Belum dipilih","Pilih gambar") { thumbnailPicker.launch(arrayOf("image/jpeg","image/png","image/webp")) }
+                                Spacer(Modifier.height(8.dp))
+                                Text("Video latar (6–11 detik)",color=gold,fontWeight=FontWeight.Bold)
+                                FilePickerRow(backgroundUri?.let{displayName(context,it)} ?: "Belum dipilih","Pilih video") { backgroundPicker.launch(arrayOf("video/mp4","video/quicktime")) }
+                                Spacer(Modifier.height(14.dp))
+                                Text("Durasi produksi",color=gold,fontWeight=FontWeight.Bold)
+                                Row(horizontalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.fillMaxWidth()) {
+                                    listOf(1,2,3,4).forEach { hours ->
+                                        FilterChip(selected=durationHours==hours,onClick={durationHours=hours},label={Text("$hours jam")})
                                     }
                                 }
                                 Spacer(Modifier.height(14.dp))
-                                Text("Target durasi",color=gold,fontWeight=FontWeight.Bold)
-                                Row(horizontalArrangement=Arrangement.spacedBy(7.dp)){listOf("1 jam","2 jam","4 jam").forEach{DurationChip(it)}}
-                                Row(horizontalArrangement=Arrangement.spacedBy(7.dp)){listOf("6 jam","8 jam").forEach{DurationChip(it)}}
+                                Button(onClick={
+                                    val current=token
+                                    val audioFiles=selectedAudios.filterNotNull()
+                                    if(current==null) productionMessage="Silakan masuk kembali."
+                                    else if(audioFiles.isEmpty()||thumbnailUri==null||backgroundUri==null) productionMessage="Pilih minimal satu audio, thumbnail, dan video latar."
+                                    else {
+                                        productionBusy=true;productionMessage="Menyiapkan unggahan..."
+                                        val title=projectTitle.trim().ifBlank{"Produksi KRETEK"}
+                                        val thumb=thumbnailUri!!
+                                        val background=backgroundUri!!
+                                        scope.launch {
+                                            try {
+                                                val result=withContext(Dispatchers.IO){createProduction(context,current,title,audioFiles,thumb,background,durationHours)}
+                                                jobs=withContext(Dispatchers.IO){loadJobs(current)}
+                                                productionMessage=result
+                                                page="queue"
+                                            } catch(e:Exception) { productionMessage=e.message ?: "Produksi gagal dikirim." }
+                                            finally { productionBusy=false }
+                                        }
+                                    }
+                                },enabled=!productionBusy,modifier=Modifier.fillMaxWidth().height(50.dp),colors=ButtonDefaults.buttonColors(containerColor=gold,contentColor=bg)) {
+                                    if(productionBusy) CircularProgressIndicator(Modifier.size(18.dp),color=bg,strokeWidth=2.dp) else Icon(Icons.Default.CloudUpload,null)
+                                    Spacer(Modifier.width(8.dp));Text(if(productionBusy)"Mengirim produksi..." else "Tambahkan ke Antrean",fontWeight=FontWeight.Bold)
+                                }
+                                if(productionMessage.isNotBlank()) Text(productionMessage,color=if(productionMessage.contains("gagal",true)||productionMessage.contains("tidak",true))Color(0xFFFF8B8B) else cyan,fontSize=12.sp)
+                                Text("Render tetap berjalan di server KRETEK. Koneksi Google Drive dan YouTube tetap terpisah seperti di website.",color=muted,fontSize=11.sp)
                             }
                             "queue" -> {
                                 Section("Antrean produksi")
@@ -218,6 +285,14 @@ private fun KretekApp(openUrl:(String)->Unit) {
 }
 @Composable private fun Section(value:String){Text(value,color=Color.White,fontSize=23.sp,fontWeight=FontWeight.Bold);Spacer(Modifier.height(10.dp))}
 @Composable private fun DurationChip(value:String){Surface(color=panel,shape=RoundedCornerShape(10.dp)){Text(value,color=Color.White,modifier=Modifier.padding(horizontal=12.dp,vertical=9.dp))}}
+@Composable private fun FilePickerRow(fileName:String,buttonLabel:String,onPick:()->Unit) {
+    Card(colors=CardDefaults.cardColors(containerColor=panel),shape=RoundedCornerShape(12.dp),modifier=Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().padding(12.dp),verticalAlignment=Alignment.CenterVertically) {
+            Text(fileName,color=muted,fontSize=12.sp,modifier=Modifier.weight(1f),maxLines=2)
+            TextButton(onClick=onPick){Text(buttonLabel,color=gold)}
+        }
+    }
+}
 @Composable private fun EmptyBox(value:String){Card(Modifier.fillMaxWidth().padding(vertical=8.dp),colors=CardDefaults.cardColors(containerColor=panel)){Text(value,color=muted,modifier=Modifier.padding(16.dp),fontSize=13.sp)}}
 @Composable private fun ErrorBox(value:String,retry:()->Unit){Card(Modifier.fillMaxWidth().padding(vertical=8.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF382326))){Column(Modifier.padding(12.dp)){Text(value,color=Color(0xFFFFB4B4),fontSize=12.sp);TextButton(onClick=retry){Text("Coba lagi",color=gold)}}}}
 @Composable private fun JobCard(job:RenderJob,progress:Boolean=false) {
@@ -268,4 +343,117 @@ private fun login(email:String,password:String):Pair<String,String> {
         if(access.isBlank()) throw IOException("Token login tidak diterima.")
         return access to (obj.optJSONObject("user")?.optString("email").orEmpty().ifBlank{email})
     }
+}
+
+private fun displayName(context:Context,uri:Uri):String {
+    var name:String?=null
+    context.contentResolver.query(uri,arrayOf(OpenableColumns.DISPLAY_NAME),null,null,null)?.use { c ->
+        if(c.moveToFirst()) name=c.getString(0)
+    }
+    return name ?: uri.lastPathSegment ?: "File"
+}
+private fun mimeType(context:Context,uri:Uri,fallback:String):String =
+    context.contentResolver.getType(uri) ?: fallback
+private fun mediaDurationSeconds(context:Context,uri:Uri):Long {
+    val retriever=MediaMetadataRetriever()
+    return try {
+        retriever.setDataSource(context,uri)
+        (retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L)/1000L
+    } finally { retriever.release() }
+}
+private fun jsonApi(context:Context,method:String,path:String,token:String,body:JSONObject?=null):JSONObject {
+    val builder=Request.Builder().url("https://kretek.vercel.app"+path)
+        .addHeader("Authorization","Bearer "+token)
+    if(body!=null) builder.addHeader("Content-Type","application/json")
+    val request=when(method) {
+        "POST" -> builder.post((body?.toString() ?: "{}").toRequestBody("application/json".toMediaType())).build()
+        else -> builder.get().build()
+    }
+    http.newCall(request).execute().use { response ->
+        val raw=response.body?.string().orEmpty()
+        val obj=JSONObject(raw.ifBlank{"{}"})
+        if(!response.isSuccessful) throw IOException(obj.optString("error",obj.optString("message","Permintaan gagal (HTTP ${response.code}).")))
+        return obj
+    }
+}
+private fun uploadDriveFile(context:Context,token:String,uri:Uri,folderKey:String,fallbackMime:String):String {
+    val name=displayName(context,uri)
+    val mime=mimeType(context,uri,fallbackMime)
+    val session=jsonApi(context,"POST","/api/google-drive/upload-session",token,
+        JSONObject().put("name",name).put("mimeType",mime).put("folderKey",folderKey))
+    val uploadUrl=session.optString("uploadUrl")
+    if(uploadUrl.isBlank()) throw IOException("Sesi upload Google Drive tidak diterima.")
+    val temp=File.createTempFile("kretek-upload-",".bin",context.cacheDir)
+    try {
+        context.contentResolver.openInputStream(uri)?.use { input -> FileOutputStream(temp).use { output -> input.copyTo(output) } }
+            ?: throw IOException("File tidak dapat dibaca: $name")
+        val total=temp.length()
+        if(total<=0L) throw IOException("File kosong: $name")
+        temp.inputStream().use { input ->
+            var start=0L
+            while(start<total) {
+                val expected=minOf(4L*1024*1024,total-start).toInt()
+                val chunk=ByteArray(expected)
+                var offset=0
+                while(offset<expected) {
+                    val count=input.read(chunk,offset,expected-offset)
+                    if(count<0) break
+                    offset+=count
+                }
+                if(offset!=expected) throw IOException("File terpotong saat dibaca: $name")
+                val end=start+offset-1
+                val request=Request.Builder().url("https://kretek.vercel.app/api/google-drive/upload-chunk")
+                    .put(chunk.toRequestBody("application/octet-stream".toMediaType()))
+                    .addHeader("Authorization","Bearer "+token)
+                    .addHeader("X-Drive-Upload-Url",uploadUrl)
+                    .addHeader("X-File-Mime",mime)
+                    .addHeader("Content-Range","bytes ${start}-${end}/${total}").build()
+                http.newCall(request).execute().use { response ->
+                    val raw=response.body?.string().orEmpty()
+                    val result=JSONObject(raw.ifBlank{"{}"})
+                    if(!response.isSuccessful) throw IOException(result.optString("error","Upload gagal (HTTP ${response.code})."))
+                    if(end==total-1) {
+                        val id=result.optJSONObject("file")?.optString("id").orEmpty()
+                        if(!result.optBoolean("complete")||id.isBlank()) throw IOException("Google Drive belum menyelesaikan upload.")
+                        return "gdrive:"+id
+                    }
+                }
+                start=end+1
+            }
+        }
+        throw IOException("Upload tidak selesai: $name")
+    } finally { temp.delete() }
+}
+private fun createProduction(context:Context,token:String,title:String,audios:List<Uri>,thumbnail:Uri,background:Uri,hours:Int):String {
+    if(hours !in 1..4) throw IOException("Pilihan durasi tidak valid.")
+    val backgroundSeconds=mediaDurationSeconds(context,background)
+    if(backgroundSeconds !in 6L..11L) throw IOException("Video latar harus berdurasi 6–11 detik.")
+    val audioSeconds=audios.sumOf { mediaDurationSeconds(context,it) }
+    if(audioSeconds<=0L) throw IOException("Durasi audio tidak dapat dibaca. Gunakan file audio yang didukung.")
+    jsonApi(context,"POST","/api/google-drive/folders",token,JSONObject())
+    val audioPaths=JSONArray()
+    audios.forEach { audioPaths.put(uploadDriveFile(context,token,it,"audio","audio/mpeg")) }
+    val thumbPath=uploadDriveFile(context,token,thumbnail,"thumbnail","image/jpeg")
+    val backgroundPath=uploadDriveFile(context,token,background,"background","video/mp4")
+    val row=JSONObject().put("title",title).put("audio_path",audioPaths.toString())
+        .put("thumbnail_path",thumbPath).put("background_path",backgroundPath)
+        .put("duration_hours",hours).put("audio_duration_seconds",audioSeconds)
+        .put("status","queued")
+    val request=Request.Builder().url(SUPABASE_URL+"/rest/v1/render_jobs?select=id")
+        .addHeader("apikey",SUPABASE_KEY).addHeader("Authorization","Bearer "+token)
+        .addHeader("Content-Type","application/json").addHeader("Prefer","return=representation")
+        .post(row.toString().toRequestBody("application/json".toMediaType())).build()
+    val jobId=http.newCall(request).execute().use { response ->
+        val raw=response.body?.string().orEmpty()
+        if(!response.isSuccessful) {
+            val obj=JSONObject(raw.ifBlank{"{}"})
+            throw IOException(obj.optString("message","Gagal membuat antrean (HTTP ${response.code})."))
+        }
+        val rows=JSONArray(raw)
+        if(rows.length()==0) throw IOException("Antrean tidak mengembalikan ID pekerjaan.")
+        rows.getJSONObject(0).optString("id")
+    }
+    if(jobId.isBlank()) throw IOException("ID pekerjaan tidak valid.")
+    jsonApi(context,"POST","/api/trigger-render",token,JSONObject().put("jobId",jobId))
+    return "Produksi berhasil ditambahkan ke antrean."
 }
