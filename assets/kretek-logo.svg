@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 132" role="img" aria-labelledby="title desc">
+<title id="title">Kretek Video Studio</title><desc id="desc">Gold K monogram with play symbol, film strip and audio wave, followed by Kretek Video Studio wordmark.</desc>
+<defs>
+ <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff0a3"/><stop offset=".38" stop-color="#ffbd36"/><stop offset=".72" stop-color="#f07819"/><stop offset="1" stop-color="#a93c12"/></linearGradient>
+ <linearGradient id="cyan" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#8ffcff"/><stop offset="1" stop-color="#00aeb8"/></linearGradient>
+ <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<g transform="translate(8 9)">
+ <path d="M10 58h9m-9 13h9m-9 13h9M104 58h9m-9 13h9m-9 13h9" stroke="url(#cyan)" stroke-width="4" stroke-linecap="round"/>
+ <path d="M24 72V58m13 25V46m13 37V31m13 52V40m13 43V50m13 33V61" stroke="url(#cyan)" stroke-width="5" stroke-linecap="round" opacity=".9"/>
+ <path d="M34 13h25L43 49l34-36h25L62 57l40 57H74L46 75l-8 39H13z" fill="url(#gold)" stroke="#251a16" stroke-width="5" stroke-linejoin="round"/>
+ <path d="M52 50l25 15-25 15z" fill="#141923" stroke="url(#cyan)" stroke-width="3" stroke-linejoin="round" filter="url(#glow)"/>
+ <path d="M70 13h27l-8 18H62" fill="none" stroke="#fff0a3" stroke-width="2" opacity=".8"/>
+ <path d="M20 119h86" stroke="url(#cyan)" stroke-width="3" stroke-linecap="round"/>
+</g>
+<g transform="translate(145 0)">
+ <text x="0" y="77" font-family="Manrope,Arial,sans-serif" font-size="62" font-weight="900" letter-spacing="5" fill="url(#gold)" stroke="#281b18" stroke-width="1.5" paint-order="stroke">KRETEK</text>
+ <path d="M2 91h448" stroke="url(#cyan)" stroke-width="2.5" opacity=".9"/>
+ <text x="4" y="116" font-family="Arial,sans-serif" font-size="17" font-weight="700" letter-spacing="8" fill="#e8edf4">VIDEO STUDIO</text>
+</g></svg>
