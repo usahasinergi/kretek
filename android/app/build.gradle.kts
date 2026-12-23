@@ -28,14 +28,8 @@ android {
     }
 
     kotlinOptions {
-        jvmTarget = "17"
+        jvmTarget = "1.8"
     }
-}
-
-// Force Java compile tasks to use the same JVM target as Kotlin.
-tasks.withType<JavaCompile>().configureEach {
-    sourceCompatibility = "17"
-    targetCompatibility = "17"
 }
 
 dependencies {
