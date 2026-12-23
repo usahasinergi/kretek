@@ -53,3 +53,10 @@
 .finished-delete-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:10px;padding:11px 14px;border:1px solid rgba(241,124,124,.32);border-radius:10px;background:rgba(241,124,124,.07);color:#ff9b9b;font:600 12px "DM Sans",sans-serif;cursor:pointer;transition:background .2s,border-color .2s}
 .finished-delete-btn:hover{background:rgba(241,124,124,.15);border-color:rgba(241,124,124,.65)}
 .finished-delete-btn:disabled{opacity:.55;cursor:wait}
+
+/* Kretek Video Studio brand logo */
+.brand-logo{display:block;width:100%;max-width:220px;height:auto;object-fit:contain}
+.brand{padding:0 4px 34px;min-height:58px}
+.auth-brand{width:250px;left:42px;top:34px}
+.auth-brand .brand-logo{max-width:250px}
+@media(max-width:700px){.auth-brand{left:22px;top:22px;width:210px}.auth-brand .brand-logo{max-width:210px}.brand-logo{max-width:190px}}
