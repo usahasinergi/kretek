@@ -435,7 +435,15 @@ private fun createProduction(context:Context,token:String,title:String,audios:Li
     audios.forEach { audioPaths.put(uploadDriveFile(context,token,it,"audio","audio/mpeg")) }
     val thumbPath=uploadDriveFile(context,token,thumbnail,"thumbnail","image/jpeg")
     val backgroundPath=uploadDriveFile(context,token,background,"background","video/mp4")
-    val row=JSONObject().put("title",title).put("audio_path",audioPaths.toString())
+    val userRequest=Request.Builder().url(SUPABASE_URL+"/auth/v1/user")
+        .addHeader("apikey",SUPABASE_KEY).addHeader("Authorization","Bearer "+token).get().build()
+    val userId=http.newCall(userRequest).execute().use { response ->
+        val raw=response.body?.string().orEmpty()
+        if(!response.isSuccessful) throw IOException("Tidak dapat memverifikasi akun KRETEK.")
+        JSONObject(raw).optString("id")
+    }
+    if(userId.isBlank()) throw IOException("ID akun tidak ditemukan.")
+    val row=JSONObject().put("user_id",userId).put("title",title).put("audio_path",audioPaths.toString())
         .put("thumbnail_path",thumbPath).put("background_path",backgroundPath)
         .put("duration_hours",hours).put("audio_duration_seconds",audioSeconds)
         .put("status","queued")
