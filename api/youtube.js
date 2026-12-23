@@ -3,7 +3,6 @@ const yt = require("./_lib/youtube");
 const { getDriveAccessToken } = require("./_lib/google-drive");
 const { json, configOk, requireUser, supabaseRest, hashState, encryptRefreshToken, getYoutubeAccessToken, redirect, CLIENT_ID, CLIENT_SECRET, REDIRECT_URI, SCOPES } = yt;
 
-const CHUNK_SIZE = 8 * 1024 * 1024;
 const APP_BASE_URL = (process.env.APP_BASE_URL || "https://kretek.vercel.app").replace(/\/$/, "");
 
 async function callback(req, res) {
@@ -93,6 +92,11 @@ async function uploadStart(req, res) {
   const instruments = await supabaseRest("youtube_instruments?select=id,title,description,tags,thumbnail_path,scheduled_at,status&user_id=eq." + encodeURIComponent(user.id) + "&job_id=eq." + encodeURIComponent(jobId));
   const instrument = instruments?.[0];
   if (!instrument) return json(res, 409, { error: "Buat dan simpan Instrumen YouTube terlebih dahulu." });
+  const activeSessions = await supabaseRest("youtube_upload_sessions?select=id,file_size,title,scheduled_at&user_id=eq." + encodeURIComponent(user.id) + "&job_id=eq." + encodeURIComponent(jobId) + "&status=eq.uploading&order=created_at.desc&limit=1");
+  if (activeSessions?.[0]) {
+    const active = activeSessions[0];
+    return json(res, 200, { sessionId: active.id, fileSize: active.file_size, title: active.title, scheduledAt: active.scheduled_at, alreadyRunning: true });
+  }
   if (instrument.status !== "draft" && instrument.status !== "failed") return json(res, 409, { error: "Instrumen ini sudah diproses ke YouTube." });
   const title = String(instrument.title || "").trim().slice(0, 100);
   const description = String(instrument.description || "").trim().slice(0, 5000);
@@ -131,69 +135,32 @@ async function uploadStart(req, res) {
   return json(res, 200, { sessionId: session.id, fileSize, title, scheduledAt: scheduledAt.toISOString() });
 }
 
-async function uploadChunk(req, res) {
+async function uploadStatus(req, res) {
   if (req.method !== "POST") return json(res, 405, { error: "Method tidak diizinkan." });
   const user = await requireUser(req);
   const body = typeof req.body === "object" && req.body ? req.body : {};
   const sessionId = String(body.sessionId || "");
   if (!sessionId) return json(res, 400, { error: "Sesi upload tidak ditemukan." });
-  const rows = await supabaseRest("youtube_upload_sessions?select=*&id=eq." + encodeURIComponent(sessionId) + "&user_id=eq." + encodeURIComponent(user.id));
+  const rows = await supabaseRest("youtube_upload_sessions?select=id,status,next_offset,file_size,youtube_video_id,last_error,thumbnail_uploaded,scheduled_at&user_id=eq." + encodeURIComponent(user.id) + "&id=eq." + encodeURIComponent(sessionId));
   const session = rows?.[0];
   if (!session) return json(res, 404, { error: "Sesi upload tidak ditemukan." });
-  if (session.status === "completed") return json(res, 200, { completed: true, videoId: session.youtube_video_id, youtubeUrl: "https://www.youtube.com/watch?v=" + session.youtube_video_id, progress: 100 });
-  const start = Number(session.next_offset), size = Number(session.file_size);
-  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(size) || start < 0 || start >= size) return json(res, 409, { error: "Posisi upload tidak valid." });
-  const end = Math.min(start + CHUNK_SIZE, size) - 1;
-  const [{ accessToken: youtubeToken }, { accessToken: driveToken }] = await Promise.all([getYoutubeAccessToken(user.id), getDriveAccessToken(user.id)]);
-  const sourceResponse = await fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(session.drive_file_id) + "?alt=media", {
-    headers: { Authorization: "Bearer " + driveToken, Range: "bytes=" + start + "-" + end }
+  const size = Number(session.file_size || 0);
+  const offset = Number(session.next_offset || 0);
+  const completed = session.status === "completed";
+  const failed = session.status === "failed";
+  return json(res, 200, {
+    status: session.status,
+    completed,
+    failed,
+    progress: completed ? 100 : (size > 0 ? Math.max(0, Math.min(99, Math.floor(offset / size * 100))) : 0),
+    uploadedBytes: offset,
+    totalBytes: size,
+    videoId: session.youtube_video_id || null,
+    youtubeUrl: session.youtube_video_id ? "https://www.youtube.com/watch?v=" + session.youtube_video_id : null,
+    scheduledAt: session.scheduled_at || null,
+    thumbnailUploaded: Boolean(session.thumbnail_uploaded),
+    lastError: session.last_error || null
   });
-  if (sourceResponse.status !== 206) {
-    const detail = sourceResponse.status === 200 ? "Google Drive mengabaikan permintaan potongan file." : (await sourceResponse.text()).slice(0, 300);
-    throw new Error("Gagal mengambil potongan video dari Google Drive (" + sourceResponse.status + "): " + detail);
-  }
-  const chunk = Buffer.from(await sourceResponse.arrayBuffer());
-  if (chunk.length !== end - start + 1) throw new Error("Ukuran potongan video tidak sesuai.");
-  const uploadResponse = await fetch(session.upload_url, {
-    method: "PUT",
-    headers: { "Content-Type": "video/mp4", "Content-Length": String(chunk.length), "Content-Range": "bytes " + start + "-" + end + "/" + size, Authorization: "Bearer " + youtubeToken },
-    body: chunk
-  });
-  if (uploadResponse.status === 308) {
-    const nextOffset = end + 1;
-    await supabaseRest("youtube_upload_sessions?id=eq." + encodeURIComponent(session.id) + "&user_id=eq." + encodeURIComponent(user.id), {
-      method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ next_offset: nextOffset, updated_at: new Date().toISOString() })
-    });
-    return json(res, 200, { completed: false, progress: Math.floor(nextOffset / size * 100), uploadedBytes: nextOffset, totalBytes: size });
-  }
-  const result = await uploadResponse.json().catch(() => ({}));
-  if (!uploadResponse.ok) throw new Error(result.error?.message || "YouTube gagal menerima potongan video (HTTP " + uploadResponse.status + ").");
-  const videoId = result.id;
-  if (!videoId) throw new Error("YouTube tidak mengembalikan ID video setelah upload.");
-  const youtubeUrl = "https://www.youtube.com/watch?v=" + videoId;
-  let thumbnailUploaded=false;
-  try{
-    const thumbResponse=await fetch("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(session.thumbnail_drive_file_id)+"?alt=media",{headers:{Authorization:"Bearer "+driveToken}});
-    if(!thumbResponse.ok)throw new Error("Google Drive gagal mengirim file thumbnail.");
-    const thumbBuffer=Buffer.from(await thumbResponse.arrayBuffer());
-    if(thumbBuffer.length>2*1024*1024)throw new Error("Thumbnail melebihi batas 2 MB.");
-    const thumbMime=thumbResponse.headers.get("content-type")||"image/jpeg";
-    if(!["image/jpeg","image/png"].includes(thumbMime))throw new Error("Format thumbnail YouTube harus JPG atau PNG.");
-    const thumbUpload=await fetch("https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId="+encodeURIComponent(videoId)+"&uploadType=media",{
-      method:"POST",headers:{Authorization:"Bearer "+youtubeToken,"Content-Type":thumbMime,"Content-Length":String(thumbBuffer.length)},body:thumbBuffer
-    });
-    if(!thumbUpload.ok)throw new Error((await thumbUpload.text()).slice(0,250));
-    thumbnailUploaded=true;
-  }catch(thumbnailError){console.error("YouTube thumbnail upload failed",thumbnailError);}
-  await supabaseRest("youtube_upload_sessions?id=eq." + encodeURIComponent(session.id) + "&user_id=eq." + encodeURIComponent(user.id), {
-    method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ next_offset: size, status: "completed", youtube_video_id: videoId, updated_at: new Date().toISOString() })
-  });
-  await supabaseRest("youtube_publications?on_conflict=user_id,job_id", {
-    method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-    body: JSON.stringify({ user_id: user.id, job_id: session.job_id, youtube_video_id: videoId, title: session.title, privacy_status: session.privacy_status, youtube_url: youtubeUrl, tags: session.tags || [], scheduled_at: session.scheduled_at, publication_status: "scheduled" })
-  });
-  if (session.instrument_id) await supabaseRest("youtube_instruments?id=eq." + encodeURIComponent(session.instrument_id) + "&user_id=eq." + encodeURIComponent(user.id), { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ status: "scheduled", youtube_video_id: videoId, youtube_url: youtubeUrl, updated_at: new Date().toISOString() }) });
-  return json(res, 200, { completed: true, progress: 100, videoId, youtubeUrl, scheduledAt: session.scheduled_at, thumbnailUploaded });
 }
 
 module.exports = async function handler(req, res) {
@@ -208,7 +175,7 @@ module.exports = async function handler(req, res) {
     if (action === "start") return await start(req, res);
     if (action === "disconnect") return await disconnect(req, res);
     if (action === "upload-start") return await uploadStart(req, res);
-    if (action === "upload-chunk") return await uploadChunk(req, res);
+    if (action === "upload-status") return await uploadStatus(req, res);
     return json(res, 404, { error: "Aksi YouTube tidak dikenal." });
   } catch (error) {
     console.error("YouTube API error (" + action + ")", error);
