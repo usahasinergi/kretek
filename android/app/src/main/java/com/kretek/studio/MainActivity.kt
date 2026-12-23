@@ -3,6 +3,7 @@ package com.kretek.studio
 import android.annotation.SuppressLint
 import android.app.DownloadManager
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.os.Environment
@@ -19,21 +20,14 @@ import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.ProgressBar
 import android.widget.Toast
-import androidx.activity.ComponentActivity
-import androidx.activity.OnBackPressedCallback
-import androidx.activity.result.contract.ActivityResultContracts
 
 private const val KRETEK_URL = "https://kretek.vercel.app/"
+private const val FILE_CHOOSER_REQUEST = 7401
 
-class MainActivity : ComponentActivity() {
+class MainActivity : android.app.Activity() {
     private lateinit var webView: WebView
     private lateinit var progressBar: ProgressBar
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
-
-    private val filePicker = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        fileChooserCallback?.onReceiveValue(uris.toTypedArray())
-        fileChooserCallback = null
-    }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -104,12 +98,13 @@ class MainActivity : ComponentActivity() {
             ): Boolean {
                 fileChooserCallback?.onReceiveValue(null)
                 fileChooserCallback = filePathCallback
-                val acceptedTypes = fileChooserParams?.acceptTypes
-                    ?.filter { it.isNotBlank() }
-                    ?.toTypedArray()
-                    ?.takeIf { it.isNotEmpty() } ?: arrayOf("*/*")
                 return try {
-                    filePicker.launch(acceptedTypes)
+                    val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "*/*"
+                        putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                    }
+                    startActivityForResult(intent, FILE_CHOOSER_REQUEST)
                     true
                 } catch (_: Exception) {
                     fileChooserCallback?.onReceiveValue(null)
@@ -150,14 +145,28 @@ class MainActivity : ComponentActivity() {
             webView.restoreState(savedInstanceState)
         }
 
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                if (webView.canGoBack()) webView.goBack() else finish()
-            }
-        })
+
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == FILE_CHOOSER_REQUEST) {
+            val results = if (resultCode == RESULT_OK && data != null) {
+                val clip = data.clipData
+                if (clip != null) Array(clip.itemCount) { i -> clip.getItemAt(i).uri }
+                else data.data?.let { arrayOf(it) }
+            } else null
+            fileChooserCallback?.onReceiveValue(results)
+            fileChooserCallback = null
+        }
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    @Deprecated("Deprecated in Android")
+    override fun onBackPressed() {
+        if (::webView.isInitialized && webView.canGoBack()) webView.goBack() else super.onBackPressed()
+    }
 
     override fun onSaveInstanceState(outState: Bundle) {
         webView.saveState(outState)
