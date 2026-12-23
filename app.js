@@ -320,15 +320,19 @@ $("startYoutubeUpload").addEventListener("click",async()=>{
     const {data:instrument,error:saveError}=await client.from("youtube_instruments").upsert({user_id:currentUser.id,job_id:activeYoutubeJobId,title,description,tags,thumbnail_path:youtubeThumbnailPath,scheduled_at:schedule.toISOString(),status:"draft",updated_at:new Date().toISOString()},{onConflict:"user_id,job_id"}).select("*").single();
     if(saveError)throw saveError;
     youtubeInstruments[activeYoutubeJobId]=instrument;
-    message.textContent="Membuat sesi upload terjadwal di YouTube...";
+    message.textContent="Mengirim pekerjaan upload ke Railway...";
     const started=await youtubeApi("/api/youtube?action=upload-start","POST",{jobId:activeYoutubeJobId});
     let result={completed:false,progress:0};
     while(!result.completed){
-      result=await youtubeApi("/api/youtube?action=upload-chunk","POST",{sessionId:started.sessionId});
+      await new Promise(resolve=>setTimeout(resolve,4000));
+      result=await youtubeApi("/api/youtube?action=upload-status","POST",{sessionId:started.sessionId});
       const pct=Math.max(0,Math.min(100,result.progress||0));
       $("youtubeUploadProgressBar").style.width=pct+"%";
       $("youtubeUploadProgressText").textContent=pct+"%";
-      message.textContent=result.completed?"Video berhasil diunggah dan dijadwalkan di YouTube.":"Mengunggah video ke YouTube... "+pct+"%";
+      if(result.failed)throw new Error(result.lastError||"Worker Railway gagal mengunggah video ke YouTube.");
+      message.textContent=result.completed
+        ?"Video berhasil diunggah dan dijadwalkan di YouTube."
+        :(result.lastError?"Worker Railway sedang mencoba kembali: "+result.lastError:"Worker Railway sedang mengunggah video... "+pct+"%");
     }
     message.innerHTML=(result.thumbnailUploaded?"Video, thumbnail, dan jadwal berhasil dikirim ke YouTube. ":"Video dan jadwal berhasil dikirim, tetapi thumbnail gagal dipasang. Perlu diperiksa di YouTube Studio. ")+'<a href="'+escapeHtml(result.youtubeUrl)+'" target="_blank" rel="noopener">Buka YouTube Studio ↗</a>';
     button.textContent="Terjadwal";
