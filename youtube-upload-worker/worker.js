@@ -278,7 +278,14 @@ process.on("SIGINT", () => { stopping = true; });
 
 const SECRET_FINGERPRINT = crypto.createHmac("sha256", SERVER_SECRET).update("kretek:diagnostic-fingerprint:v1").digest("hex").slice(0, 16);
 console.log("KRETEK encryption diagnostic fingerprint:", SECRET_FINGERPRINT);
+const OAUTH_CLIENT_ID_SOURCE = process.env.YOUTUBE_CLIENT_ID ? "YOUTUBE_CLIENT_ID" : "GOOGLE_CLIENT_ID";
+const OAUTH_CLIENT_ID_FINGERPRINT = crypto.createHash("sha256")
+  .update(YOUTUBE_CLIENT_ID).digest("hex").slice(0, 16);
 console.log("KRETEK YouTube upload worker started:", WORKER_ID);
+console.log("YouTube OAuth client diagnostic:", {
+  source: OAUTH_CLIENT_ID_SOURCE,
+  fingerprint: OAUTH_CLIENT_ID_FINGERPRINT
+});
 while (!stopping) {
   try {
     const session = await claimNext();
