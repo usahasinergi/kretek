@@ -46,6 +46,16 @@
         <article class="stat-card"><span>Video Selesai</span><strong id="statDone">0</strong><small>Siap ditinjau</small></article>
         <article class="stat-card"><span>Gagal</span><strong id="statFailed">0</strong><small>Perlu diperiksa</small></article>
       </div>
+      <section class="railway-card" id="railwayUsageCard">
+        <div class="railway-card-head"><div><div class="eyebrow">INFRASTRUKTUR UPLOAD</div><h3>Pemakaian Railway</h3><p class="muted">Pantau kredit dan pemakaian layanan upload YouTube.</p></div><button type="button" class="ghost railway-refresh" id="railwayRefresh">↻ Perbarui</button></div>
+        <div class="railway-metrics">
+          <article class="railway-metric"><span>Saldo Kredit</span><strong id="railwayCredit">—</strong><small id="railwayCreditNote">Menunggu koneksi Railway</small></article>
+          <article class="railway-metric"><span>Tagihan Berjalan</span><strong id="railwayBill">—</strong><small id="railwayBillNote">Belum tersedia</small></article>
+          <article class="railway-metric"><span>Biaya Worker</span><strong id="railwayWorkerCost">—</strong><small>youtube-upload-worker</small></article>
+          <article class="railway-metric"><span>CPU / RAM</span><strong id="railwayResources">—</strong><small id="railwayResourcesNote">Menunggu data pemakaian</small></article>
+        </div>
+        <div class="railway-usage-foot"><span id="railwayUsageStatus">Memuat data Railway…</span><span id="railwayUpdatedAt">—</span></div>
+      </section>
       <div class="section-heading"><div><h3>Produksi Terbaru</h3><p class="muted">Aktivitas proyek terbaru Anda.</p></div><button class="ghost" data-goto="queue">Lihat antrean →</button></div>
       <div class="table-wrap"><table><thead><tr><th>Nama proyek</th><th>Durasi</th><th>Status</th><th>Dibuat</th></tr></thead><tbody id="recentRows"><tr><td colspan="4" class="empty">Belum ada produksi. Mulai dari Produksi Baru.</td></tr></tbody></table></div>
     </section>
