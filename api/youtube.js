@@ -204,22 +204,54 @@ async function railwayUsage(req, res) {
   }
   const rows = Array.isArray(result.data?.estimatedUsage) ? result.data.estimatedUsage : [];
   const projectRows = rows.filter(row => row.projectId === "35321563-6d78-4ac5-95ca-f8725c3b67e9");
+  let billing = {};
+  try {
+    const billingQuery = `query WorkspaceBilling($workspaceId: String!) {
+      workspace(workspaceId: $workspaceId) { id name customer { __typename } }
+    }`;
+    const billingResult = await fetch("https://backboard.railway.com/graphql/v2", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + process.env.RAILWAY_API_TOKEN, "Content-Type": "application/json" },
+      body: JSON.stringify({ query: billingQuery, variables: { workspaceId: "de236200-7dba-4b2a-a00a-23b1f3c5c18f" } })
+    }).then(response => response.json());
+    const customerType = billingResult.data?.workspace?.customer?.__typename;
+    if (customerType) {
+      const typeResult = await fetch("https://backboard.railway.com/graphql/v2", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + process.env.RAILWAY_API_TOKEN, "Content-Type": "application/json" },
+        body: JSON.stringify({ query: 'query CustomerFields($name: String!) { __type(name: $name) { fields { name type { kind name ofType { kind name ofType { kind name } } } } } }', variables: { name: customerType } })
+      }).then(response => response.json());
+      const candidates = ["creditBalance", "currentUsage", "remainingUsageCreditBalance", "appliedCredits"];
+      const fields = (typeResult.data?.__type?.fields || []).filter(field => candidates.includes(field.name) && ["SCALAR", "ENUM"].includes(field.type?.kind));
+      if (fields.length) {
+        const selection = fields.map(field => field.name).join(" ");
+        const customerData = await fetch("https://backboard.railway.com/graphql/v2", {
+          method: "POST",
+          headers: { Authorization: "Bearer " + process.env.RAILWAY_API_TOKEN, "Content-Type": "application/json" },
+          body: JSON.stringify({ query: `query WorkspaceBillingValues($workspaceId: String!) { workspace(workspaceId: $workspaceId) { customer { ${selection} } } }`, variables: { workspaceId: "de236200-7dba-4b2a-a00a-23b1f3c5c18f" } })
+        }).then(response => response.json());
+        billing = customerData.data?.workspace?.customer || {};
+      }
+    }
+  } catch (billingError) {
+    console.warn("Railway billing details unavailable:", billingError.message);
+  }
   const pick = name => {
     const row = projectRows.find(item => item.measurement === name);
     return row && Number.isFinite(Number(row.estimatedValue)) ? Number(row.estimatedValue) : null;
   };
   return json(res, 200, {
     configured: true,
-    creditBalance: null,
-    currentBill: null,
+    creditBalance: Number.isFinite(Number(billing.creditBalance)) ? Number(billing.creditBalance) : null,
+    currentBill: Number.isFinite(Number(billing.currentUsage)) ? Number(billing.currentUsage) : null,
     workerCost: null,
     cpu: pick("CPU_USAGE"),
     memory: pick("MEMORY_USAGE_GB"),
     networkIn: pick("NETWORK_RX_GB"),
     networkOut: pick("NETWORK_TX_GB"),
     disk: pick("DISK_USAGE_GB"),
-    creditNote: "Saldo kredit menunggu integrasi data billing Railway.",
-    billNote: "Tagihan belum dihitung dari estimasi resource.",
+    creditNote: billing.creditBalance != null ? "Saldo kredit Railway." : "Saldo kredit tidak tersedia dari API ini.",
+    billNote: billing.currentUsage != null ? "Pemakaian biaya saat ini menurut Railway." : "Tagihan berjalan belum tersedia dari API ini.",
     resourceNote: "CPU dan RAM adalah estimasi resource proyek.",
     message: "Data resource Railway berhasil dimuat.",
     updatedAt: new Date().toISOString()
