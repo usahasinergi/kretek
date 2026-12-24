@@ -59,7 +59,7 @@ function renderJobs(){
   if(!grid)return;
   const list=$("finishedList");
   if(!finished.length){
-    list.innerHTML='<div class="empty-card"><div class="empty-visual">▶</div><b>No finished videos yet</b><p>Completed videos will appear here.</p></div>';
+    list.innerHTML='<div class="empty-card"><div class="empty-visual">▶</div><b>Belum ada video jadi</b><p>Video yang sudah selesai diproduksi akan muncul di sini.</p></div>';
     $("youtubeEditorEmpty").classList.remove("hidden");$("youtubeEditorContent").classList.add("hidden");
     activeYoutubeJobId=null;
     return;
@@ -68,12 +68,12 @@ function renderJobs(){
   list.innerHTML=finished.map(j=>{
     const date=fmtDate(j.completed_at||j.updated_at||j.created_at);
     const instrument=youtubeInstruments[j.id];
-    const state=instrument?.status==="scheduled"?"Scheduled":instrument?.status==="published"?"Published on YouTube":instrument?.status==="uploading"?"Uploading":instrument?"Draft saved":"No YouTube details";
+    const state=instrument?.status==="scheduled"?"Terjadwal":instrument?.status==="published"?"Sudah diunggah ke YouTube":instrument?.status==="uploading"?"Sedang diunggah":instrument?"Draf tersimpan":"Belum ada detail YouTube";
     return `<article class="finished-library-row ${j.id===activeYoutubeJobId?"active":""}" data-finished-id="${escapeHtml(j.id)}">
       <div class="finished-library-thumb"><span>▶</span></div>
-      <div class="finished-library-copy"><b>${escapeHtml(j.title)}</b><small>${j.duration_hours} hours · ${date}</small><small class="finished-library-status">${state}</small></div>
+      <div class="finished-library-copy"><b>${escapeHtml(j.title)}</b><small>${j.duration_hours} jam · ${date}</small><small class="finished-library-status">${state}</small></div>
       <div class="finished-library-actions">
-        <button type="button" class="finished-select-btn" data-youtube-job="${escapeHtml(j.id)}">${instrument?"Edit Instrument YT":"Buat Instrument YT"}</button>
+        <button type="button" class="finished-select-btn" data-youtube-job="${escapeHtml(j.id)}">${instrument?"Edit Instrumen YT":"Buat Instrumen YT"}</button>
         <button type="button" class="finished-delete-btn" data-delete-finished="${escapeHtml(j.id)}">🗑 Hapus Video &amp; Semua File</button>
       </div>
     </article>`;
@@ -225,7 +225,7 @@ async function openYoutubeEditor(jobId){
   const job=jobs.find(item=>item.id===jobId);
   if(!job)return;
   if($("youtubeStatusTitle").textContent!=="YouTube connected"){
-    toast("Please connect your YouTube channel in Settings first.");
+    toast("Hubungkan channel YouTube terlebih dahulu melalui menu Pengaturan.");
     navigate("settings");
     return;
   }
@@ -233,14 +233,14 @@ async function openYoutubeEditor(jobId){
   activeYoutubeJobId=jobId;
   $("youtubeEditorEmpty").classList.add("hidden");
   $("youtubeEditorContent").classList.remove("hidden");
-  $("youtubeModalTitle").textContent=instrument?"Edit Instrument YT":"Buat Instrument YT";
-  $("youtubeModalDescription").textContent="Manage this video's metadata and publishing schedule here.";
+  $("youtubeModalTitle").textContent=instrument?"Edit Instrumen YT":"Buat Instrumen YT";
+  $("youtubeModalDescription").textContent="Atur informasi dan jadwal publikasi video ini di sini.";
   $("youtubeVideoTitle").value=instrument?.title||"Relaxing Instrumental Music | Peaceful Background Music";
   $("youtubeVideoDescription").value=instrument?.description||("Welcome! In this video, you’ll enjoy a collection of instrumental music featuring beautiful melodies and carefully arranged sounds. Whether you love peaceful tunes, emotional melodies, or relaxing instrumental compositions, this music is here for you to enjoy.\n\n🎧 Listen, relax, and enjoy the music.\n\nIf you enjoy this video, please support the channel:\n👍 LIKE this video to show your support.\n🔔 SUBSCRIBE and turn on notifications so you don’t miss new instrumental music.\n💬 COMMENT below and tell us what you think, or share what kind of instrumental music you would like to hear next.\n\nThank you for listening and being part of this channel!\n\nTrack: "+(job.title||"Instrumental Music"));
   $("youtubeVideoTags").value=instrument?.tags?.length?instrument.tags:DEFAULT_YOUTUBE_TAGS;
   $("youtubeScheduledAt").value=toLocalDateTime(instrument?.scheduled_at);
-  $("youtubePreviewTitle").textContent=job.title||"Instrumental video";
-  $("youtubePreviewMeta").textContent=(job.duration_hours||"—")+" hours · "+fmtDate(job.completed_at||job.created_at);
+  $("youtubePreviewTitle").textContent=job.title||"Video instrumental";
+  $("youtubePreviewMeta").textContent=(job.duration_hours||"—")+" jam · "+fmtDate(job.completed_at||job.created_at);
   const drivePreview=$("youtubeDrivePreview"),videoPreview=$("youtubeVideoPreview"),videoEmpty=$("youtubeVideoEmpty");
   drivePreview.classList.add("hidden");drivePreview.removeAttribute("src");
   videoPreview.classList.add("hidden");videoPreview.removeAttribute("src");videoPreview.load();
@@ -255,17 +255,17 @@ async function openYoutubeEditor(jobId){
   youtubeThumbnailPath=instrument?.thumbnail_path||job.thumbnail_path||"";
   $("youtubeThumbnailFile").value="";
   $("youtubeThumbnailPreview").removeAttribute("src");
-  $("youtubeThumbnailLabel").textContent="Loading thumbnail...";
-  loadFinishedThumbnail({...job,thumbnail_path:youtubeThumbnailPath},(await client.auth.getSession()).data.session?.access_token||"").then(url=>{if(url){$("youtubeThumbnailPreview").src=url;$("youtubeThumbnailLabel").textContent="Thumbnail to be uploaded to YouTube";}else{$("youtubeThumbnailLabel").textContent="Thumbnail is not available";}});
+  $("youtubeThumbnailLabel").textContent="Memuat thumbnail...";
+  loadFinishedThumbnail({...job,thumbnail_path:youtubeThumbnailPath},(await client.auth.getSession()).data.session?.access_token||"").then(url=>{if(url){$("youtubeThumbnailPreview").src=url;$("youtubeThumbnailLabel").textContent="Thumbnail yang akan diunggah ke YouTube";}else{$("youtubeThumbnailLabel").textContent="Thumbnail tidak tersedia";}});
   $("youtubeUploadMessage").textContent="";
   $("youtubeUploadProgressWrap").classList.add("hidden");
   $("youtubeUploadProgressBar").style.width="0%";
   $("saveYoutubeInstrument").disabled=false;
-  $("saveYoutubeInstrument").textContent=instrument?"Save Changes":"Save Details";
+  $("saveYoutubeInstrument").textContent=instrument?"Simpan Perubahan":"Simpan Detail";
   const canUpload=instrument&&["draft","failed"].includes(instrument.status);
   $("startYoutubeUpload").style.display=canUpload?"inline-flex":"none";
   $("startYoutubeUpload").disabled=false;
-  $("startYoutubeUpload").textContent="Upload to YouTube →";
+  $("startYoutubeUpload").textContent="Unggah ke YouTube →";
   $("youtubeEditNotice").classList.toggle("hidden",!instrument||["draft","failed"].includes(instrument.status));
   document.querySelectorAll(".finished-library-row").forEach(row=>row.classList.toggle("active",row.dataset.finishedId===jobId));
 }
@@ -290,7 +290,7 @@ $("finishedGrid").addEventListener("click",async event=>{
     if(!job)return;
     const confirmed=confirm("HAPUS VIDEO INI BESERTA SEMUA FILE TERKAIT?\n\nVideo hasil render, musik, video latar, thumbnail, instrumen, dan data proyek akan dihapus dari Kretek/Google Drive.\n\nVideo yang sudah diunggah ke YouTube TIDAK akan dihapus. Tindakan ini tidak dapat dibatalkan.");
     if(!confirmed)return;
-    deleteButton.disabled=true;deleteButton.textContent="Deleting files...";
+    deleteButton.disabled=true;deleteButton.textContent="Menghapus file...";
     try{
       const result=await driveApi("/api/delete-finished","POST",{jobId});
       toast("Video dan "+(result.deletedDriveFiles||0)+" file Google Drive berhasil dihapus");
