@@ -28,7 +28,8 @@ async function loadRailwayUsage(){
     $("railwayCredit").textContent=data.creditBalance!=null?"$"+Number(data.creditBalance).toFixed(2):"—";
     $("railwayBill").textContent=data.currentBill!=null?"$"+Number(data.currentBill).toFixed(2):"—";
     $("railwayWorkerCost").textContent=data.workerCost!=null?"$"+Number(data.workerCost).toFixed(3):"—";
-    $("railwayResources").textContent=data.cpu!=null||data.memory!=null?(data.cpu??"—")+" / "+(data.memory??"—"):"—";
+    $("railwayResources").textContent=(data.cpu!=null?Number(data.cpu).toFixed(2)+" core":"—")+" / "+(data.memory!=null?Number(data.memory).toFixed(2)+" GB":"—");
+    $("railwayWorkerCostNote").textContent=data.workerCostNote||"Biaya worker belum tersedia dari API Railway.";
     $("railwayCreditNote").textContent=data.creditNote||"Saldo belum diberikan oleh API.";
     $("railwayBillNote").textContent=data.billNote||"Tagihan belum diberikan oleh API.";
     $("railwayResourcesNote").textContent=data.resourceNote||"Pemakaian resource worker";
