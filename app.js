@@ -213,7 +213,7 @@ async function convertYoutubeThumbnail(file){
   }finally{URL.revokeObjectURL(url);}
 }
 let activeYoutubeJobId=null, youtubeThumbnailPath="";
-const DEFAULT_YOUTUBE_TAGS="instrumental music, relaxing instrumental music, background music, peaceful music, relaxing music, study music, sleep music, calm music, soft instrumental music, ambient instrumental music, focus music, work music, music for studying, music for work, music for relaxation, stress relief music, meditation music, soothing music, beautiful instrumental music, piano instrumental, acoustic instrumental, cinematic instrumental, chill instrumental, music for reading, music for concentration";
+const DEFAULT_YOUTUBE_TAGS="instrumental music, relaxing instrumental music, peaceful instrumental music, beautiful instrumental music, emotional instrumental music, melodic instrumental music, soft instrumental music, soothing instrumental music, calm instrumental music, instrumental melody, instrumental song, instrumental composition, piano instrumental, acoustic instrumental, cinematic instrumental, ambient instrumental music, chill instrumental, easy listening instrumental, orchestral instrumental";
 function normalizeYoutubeTags(raw){const tags=[...new Set(String(raw||"").split(",").map(tag=>tag.trim()).filter(Boolean))];const result=[];for(const tag of tags){if([...result,tag].join(", ").length>500)continue;result.push(tag);}return result;}
 function updateYoutubeTagsCount(){const input=$("youtubeVideoTags"),counter=$("youtubeTagsCount");if(input&&counter)counter.textContent=input.value.length+"/500 characters";}
 $("youtubeVideoTags").addEventListener("input",updateYoutubeTagsCount);
