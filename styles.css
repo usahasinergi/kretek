@@ -114,3 +114,20 @@
 .finished-editor-actions button:disabled{opacity:.55;cursor:not-allowed}
 @media(max-width:1120px){.finished-workspace{grid-template-columns:minmax(250px,.7fr) minmax(0,1.3fr)}.finished-editor-layout{grid-template-columns:1fr}.finished-list{max-height:520px}}
 @media(max-width:760px){.finished-workspace{grid-template-columns:1fr}.finished-library-panel,.finished-preview-panel{padding:15px}.finished-list{max-height:420px}.finished-editor-actions{flex-direction:column;align-items:stretch}.finished-editor-actions button{width:100%}}
+
+/* Railway usage card */
+.railway-card{background:linear-gradient(135deg,#1b2230,#171c28 65%);border:1px solid #394355;border-radius:14px;padding:22px;margin:28px 0 34px;box-shadow:0 12px 32px #0002}
+.railway-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;margin-bottom:18px}
+.railway-card-head h3{font:700 16px Manrope;margin:0 0 5px}
+.railway-card-head .eyebrow{margin-bottom:7px}
+.railway-card-head p{margin:0}
+.railway-refresh{border:1px solid var(--line);border-radius:8px;padding:9px 12px;white-space:nowrap}
+.railway-refresh:disabled{opacity:.55;cursor:wait}
+.railway-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.railway-metric{background:#111722;border:1px solid #2b3547;border-radius:10px;padding:15px;min-width:0}
+.railway-metric span{display:block;color:#9ca8ba;font-size:10px}
+.railway-metric strong{display:block;font:800 24px Manrope;margin:9px 0 5px;overflow-wrap:anywhere}
+.railway-metric small{display:block;color:#78869a;font-size:10px;line-height:1.45}
+.railway-usage-foot{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding-top:13px;margin-top:16px;color:#8995a8;font-size:10px}
+@media(max-width:900px){.railway-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.railway-card{padding:16px}.railway-card-head{align-items:flex-start}.railway-card-head .muted{max-width:220px}.railway-metric strong{font-size:20px}.railway-usage-foot{flex-direction:column}}
