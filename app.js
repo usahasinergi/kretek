@@ -216,10 +216,6 @@ async function openYoutubeModal(jobId){
     return;
   }
   const instrument=youtubeInstruments[jobId];
-  if(instrument&&["scheduled","published","uploading"].includes(instrument.status)){
-    toast(instrument.status==="scheduled"?"Video sudah dijadwalkan di YouTube.":"Instrumen sudah diproses ke YouTube.");
-    return;
-  }
   activeYoutubeJobId=jobId;
   $("youtubeModalTitle").textContent=instrument?"Edit Instrumen YouTube":"Buat Instrumen YouTube";
   $("youtubeModalDescription").textContent="Simpan judul, deskripsi, tag, dan jadwal tayang. Video belum dikirim ke YouTube sampai Anda menekan Upload ke YouTube.";
@@ -227,6 +223,19 @@ async function openYoutubeModal(jobId){
   $("youtubeVideoDescription").value=instrument?.description||("Video instrumental: "+(job.title||"")+"\n\nMusik instrumental untuk menemani aktivitas dan relaksasi.");
   $("youtubeVideoTags").value=(instrument?.tags||[]).join(", ");
   $("youtubeScheduledAt").value=toLocalDateTime(instrument?.scheduled_at);
+  $("youtubePreviewTitle").textContent=job.title||"Video instrumental";
+  $("youtubePreviewMeta").textContent=(job.duration_hours||"—")+" jam · "+fmtDate(job.completed_at||job.created_at);
+  const drivePreview=$("youtubeDrivePreview"),videoPreview=$("youtubeVideoPreview"),videoEmpty=$("youtubeVideoEmpty");
+  drivePreview.classList.add("hidden");drivePreview.removeAttribute("src");
+  videoPreview.classList.add("hidden");videoPreview.removeAttribute("src");videoPreview.load();
+  videoEmpty.classList.remove("hidden");
+  if(job.output_path?.startsWith("gdrive:")){
+    drivePreview.src="https://drive.google.com/file/d/"+encodeURIComponent(job.output_path.slice(7))+"/preview";
+    drivePreview.classList.remove("hidden");videoEmpty.classList.add("hidden");
+  }else if(job.output_path){
+    const {data:videoLink}=await client.storage.from(BUCKET).createSignedUrl(job.output_path,3600);
+    if(videoLink?.signedUrl){videoPreview.src=videoLink.signedUrl;videoPreview.classList.remove("hidden");videoEmpty.classList.add("hidden");videoPreview.load();}
+  }
   youtubeThumbnailPath=instrument?.thumbnail_path||job.thumbnail_path||"";
   $("youtubeThumbnailFile").value="";
   $("youtubeThumbnailPreview").removeAttribute("src");
@@ -237,9 +246,11 @@ async function openYoutubeModal(jobId){
   $("youtubeUploadProgressBar").style.width="0%";
   $("saveYoutubeInstrument").disabled=false;
   $("saveYoutubeInstrument").textContent=instrument?"Simpan Perubahan":"Simpan Instrumen";
-  $("startYoutubeUpload").style.display=instrument?"inline-flex":"none";
+  const canUpload=instrument&&["draft","failed"].includes(instrument.status);
+  $("startYoutubeUpload").style.display=canUpload?"inline-flex":"none";
   $("startYoutubeUpload").disabled=false;
   $("startYoutubeUpload").textContent="Upload ke YouTube →";
+  $("youtubeEditNotice").classList.toggle("hidden",!instrument||["draft","failed"].includes(instrument.status));
   $("youtubeUploadModal").classList.remove("hidden");
 }
 function closeYoutubeModal(){
@@ -294,14 +305,15 @@ $("youtubeInstrumentForm").addEventListener("submit",async event=>{
     const selectedThumbnail=$("youtubeThumbnailFile").files[0];
     if(selectedThumbnail){const converted=await convertYoutubeThumbnail(selectedThumbnail);youtubeThumbnailPath=await uploadFile(converted,"thumbnail","thumbnail YouTube");}
     if(!youtubeThumbnailPath)throw new Error("Thumbnail belum tersedia. Pilih gambar thumbnail terlebih dahulu.");
-    const payload={user_id:currentUser.id,job_id:activeYoutubeJobId,title,description,tags,thumbnail_path:youtubeThumbnailPath,scheduled_at:scheduledAt.toISOString(),status:"draft",updated_at:new Date().toISOString()};
+    const existingInstrument=youtubeInstruments[activeYoutubeJobId];
+    const payload={user_id:currentUser.id,job_id:activeYoutubeJobId,title,description,tags,thumbnail_path:youtubeThumbnailPath,scheduled_at:scheduledAt.toISOString(),status:existingInstrument?.status||"draft",updated_at:new Date().toISOString()};
     const {data,error}=await client.from("youtube_instruments").upsert(payload,{onConflict:"user_id,job_id"}).select("*").single();
     if(error)throw error;
     youtubeInstruments[activeYoutubeJobId]=data;
     toast("Instrumen YouTube berhasil disimpan");
     closeYoutubeModal();renderJobs();
   }catch(error){message.textContent=error.message||"Instrumen gagal disimpan.";}
-  finally{button.disabled=false;button.textContent="Simpan Instrumen";}
+  finally{button.disabled=false;button.textContent="Simpan Perubahan";}
 });
 $("startYoutubeUpload").addEventListener("click",async()=>{
   if(!activeYoutubeJobId)return;
