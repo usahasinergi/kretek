@@ -71,7 +71,7 @@ function renderJobs(){
     const state=instrument?.status==="scheduled"?"Scheduled":instrument?.status==="published"?"Published on YouTube":instrument?.status==="uploading"?"Uploading":instrument?"Draft saved":"No YouTube details";
     return `<article class="finished-library-row ${j.id===activeYoutubeJobId?"active":""}" data-finished-id="${escapeHtml(j.id)}">
       <div class="finished-library-thumb"><span>▶</span></div>
-      <div class="finished-library-copy"><b>${escapeHtml(j.title)}</b><small>${j.duration_hours} jam · ${date}</small><small class="finished-library-status">${state}</small></div>
+      <div class="finished-library-copy"><b>${escapeHtml(j.title)}</b><small>${j.duration_hours} hours · ${date}</small><small class="finished-library-status">${state}</small></div>
       <button type="button" class="finished-select-btn" data-youtube-job="${escapeHtml(j.id)}">${instrument?"Edit YouTube Details":"Create YouTube Details"}</button>
       <button type="button" class="finished-delete-btn" data-delete-finished="${escapeHtml(j.id)}" aria-label="Hapus video">🗑</button>
     </article>`;
