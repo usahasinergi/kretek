@@ -55,6 +55,7 @@ function renderJobs(){
   $("queueRows").innerHTML=jobs.filter(j=>["queued","processing","failed"].includes(j.status)).map(j=>row(j,true)).join("")||'<tr><td colspan="5" class="empty">Antrean masih kosong.</td></tr>';
   finishedThumbnailUrls.forEach(url=>URL.revokeObjectURL(url));finishedThumbnailUrls=[];
   const finished=jobs.filter(j=>j.status==="completed");
+  const finishedCount=$("finishedCount");if(finishedCount)finishedCount.textContent=String(finished.length);
   const grid=$("finishedGrid");
   if(!grid)return;
   const list=$("finishedList");
@@ -215,7 +216,7 @@ async function convertYoutubeThumbnail(file){
 let activeYoutubeJobId=null, youtubeThumbnailPath="";
 const DEFAULT_YOUTUBE_TAGS="instrumental music, relaxing instrumental music, peaceful instrumental music, beautiful instrumental music, emotional instrumental music, melodic instrumental music, soft instrumental music, soothing instrumental music, calm instrumental music, instrumental melody, instrumental song, instrumental composition, piano instrumental, acoustic instrumental, cinematic instrumental, ambient instrumental music, chill instrumental, easy listening instrumental, orchestral instrumental";
 function normalizeYoutubeTags(raw){const tags=[...new Set(String(raw||"").split(",").map(tag=>tag.trim()).filter(Boolean))];const result=[];for(const tag of tags){if([...result,tag].join(", ").length>500)continue;result.push(tag);}return result;}
-function updateYoutubeTagsCount(){const input=$("youtubeVideoTags"),counter=$("youtubeTagsCount");if(input&&counter)counter.textContent=input.value.length+"/500 characters";}
+function updateYoutubeTagsCount(){const input=$("youtubeVideoTags"),counter=$("youtubeTagsCount");if(input&&counter)counter.textContent=input.value.length+"/500 karakter";}
 $("youtubeVideoTags").addEventListener("input",updateYoutubeTagsCount);
 function toLocalDateTime(value){
   const date=value?new Date(value):new Date(Date.now()+24*60*60*1000);
@@ -238,6 +239,7 @@ async function openYoutubeEditor(jobId){
   $("youtubeVideoTitle").value=instrument?.title||"Relaxing Instrumental Music | Peaceful Background Music";
   $("youtubeVideoDescription").value=instrument?.description||("Welcome! In this video, you’ll enjoy a collection of instrumental music featuring beautiful melodies and carefully arranged sounds. Whether you love peaceful tunes, emotional melodies, or relaxing instrumental compositions, this music is here for you to enjoy.\n\n🎧 Listen, relax, and enjoy the music.\n\nIf you enjoy this video, please support the channel:\n👍 LIKE this video to show your support.\n🔔 SUBSCRIBE and turn on notifications so you don’t miss new instrumental music.\n💬 COMMENT below and tell us what you think, or share what kind of instrumental music you would like to hear next.\n\nThank you for listening and being part of this channel!\n\nTrack: "+(job.title||"Instrumental Music"));
   $("youtubeVideoTags").value=instrument?.tags?.length?instrument.tags:DEFAULT_YOUTUBE_TAGS;
+  updateYoutubeTagsCount();
   $("youtubeScheduledAt").value=toLocalDateTime(instrument?.scheduled_at);
   $("youtubePreviewTitle").textContent=job.title||"Video instrumental";
   $("youtubePreviewMeta").textContent=(job.duration_hours||"—")+" jam · "+fmtDate(job.completed_at||job.created_at);
