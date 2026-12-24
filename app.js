@@ -213,6 +213,10 @@ async function convertYoutubeThumbnail(file){
   }finally{URL.revokeObjectURL(url);}
 }
 let activeYoutubeJobId=null, youtubeThumbnailPath="";
+const DEFAULT_YOUTUBE_TAGS="instrumental music, relaxing instrumental music, background music, peaceful music, relaxing music, study music, sleep music, calm music, soft instrumental music, ambient instrumental music, focus music, work music, music for studying, music for work, music for relaxation, stress relief music, meditation music, soothing music, beautiful instrumental music, piano instrumental, acoustic instrumental, cinematic instrumental, chill instrumental, music for reading, music for concentration";
+function normalizeYoutubeTags(raw){const tags=[...new Set(String(raw||"").split(",").map(tag=>tag.trim()).filter(Boolean))];const result=[];for(const tag of tags){if([...result,tag].join(", ").length>500)continue;result.push(tag);}return result;}
+function updateYoutubeTagsCount(){const input=$("youtubeVideoTags"),counter=$("youtubeTagsCount");if(input&&counter)counter.textContent=input.value.length+"/500 characters";}
+$("youtubeVideoTags").addEventListener("input",updateYoutubeTagsCount);
 function toLocalDateTime(value){
   const date=value?new Date(value):new Date(Date.now()+24*60*60*1000);
   return new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString().slice(0,16);
@@ -233,7 +237,7 @@ async function openYoutubeEditor(jobId){
   $("youtubeModalDescription").textContent="Manage this video's metadata and publishing schedule here.";
   $("youtubeVideoTitle").value=instrument?.title||"Relaxing Instrumental Music | Peaceful Background Music";
   $("youtubeVideoDescription").value=instrument?.description||("Instrumental video: "+(job.title||"")+"\n\nEnjoy this instrumental music for focus, relaxation, and everyday activities.");
-  $("youtubeVideoTags").value=(instrument?.tags?.length?instrument.tags:["instrumental music","relaxing music","background music","peaceful music","study music","sleep music"]).join(", ");
+  $("youtubeVideoTags").value=(instrument?.tags?.length?instrument.tags:DEFAULT_YOUTUBE_TAGS;
   $("youtubeScheduledAt").value=toLocalDateTime(instrument?.scheduled_at);
   $("youtubePreviewTitle").textContent=job.title||"Instrumental video";
   $("youtubePreviewMeta").textContent=(job.duration_hours||"—")+" hours · "+fmtDate(job.completed_at||job.created_at);
@@ -307,7 +311,7 @@ $("youtubeInstrumentForm").addEventListener("submit",async event=>{
   const button=$("saveYoutubeInstrument"),message=$("youtubeUploadMessage");
   const title=$("youtubeVideoTitle").value.trim();
   const description=$("youtubeVideoDescription").value.trim();
-  const tags=[...new Set($("youtubeVideoTags").value.split(",").map(tag=>tag.trim()).filter(Boolean))].slice(0,30);
+  const tags=normalizeYoutubeTags($("youtubeVideoTags").value);
   const localSchedule=$("youtubeScheduledAt").value;
   const scheduledAt=localSchedule?new Date(localSchedule):null;
   if(!title){message.textContent="A YouTube title is required.";return;}
@@ -337,7 +341,7 @@ $("startYoutubeUpload").addEventListener("click",async()=>{
   try{
     const title=$("youtubeVideoTitle").value.trim();
     const description=$("youtubeVideoDescription").value.trim();
-    const tags=[...new Set($("youtubeVideoTags").value.split(",").map(tag=>tag.trim()).filter(Boolean))].slice(0,30);
+    const tags=normalizeYoutubeTags($("youtubeVideoTags").value);
     const schedule=new Date($("youtubeScheduledAt").value);
     if(!title||Number.isNaN(schedule.getTime())||schedule.getTime()<=Date.now())throw new Error("Enter a title and set a future publishing date and time.");
     const selectedThumbnail=$("youtubeThumbnailFile").files[0];
