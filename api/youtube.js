@@ -6,23 +6,40 @@ const { json, configOk, requireUser, supabaseRest, hashState, encryptRefreshToke
 const APP_BASE_URL = (process.env.APP_BASE_URL || "https://kretek.vercel.app").replace(/\/$/, "");
 
 async function callback(req, res) {
-  if (req.query.error) return redirect(res, "error", req.query.error);
+  let stage = "callback_start";
+  if (req.query.error) {
+    console.error("YouTube OAuth callback rejected by Google:", String(req.query.error));
+    return redirect(res, "error", req.query.error);
+  }
   const code = typeof req.query.code === "string" ? req.query.code : "";
   const state = typeof req.query.state === "string" ? req.query.state : "";
   if (!code || !state) return redirect(res, "error", "missing_code_or_state");
   try {
+    stage = "state_lookup";
     const stateHash = hashState(state);
     const rows = await supabaseRest("youtube_oauth_states?select=user_id,expires_at&state_hash=eq." + encodeURIComponent(stateHash));
     const stateRow = rows?.[0];
     await supabaseRest("youtube_oauth_states?state_hash=eq." + encodeURIComponent(stateHash), { method: "DELETE" });
-    if (!stateRow || new Date(stateRow.expires_at).getTime() < Date.now()) return redirect(res, "error", "state_invalid_or_expired");
+    if (!stateRow || new Date(stateRow.expires_at).getTime() < Date.now()) {
+      console.error("YouTube OAuth callback failed at state validation:", stateRow ? "expired" : "not_found");
+      return redirect(res, "error", "state_invalid_or_expired");
+    }
+    stage = "google_token_exchange";
     const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
       method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({ code, client_id: CLIENT_ID, client_secret: CLIENT_SECRET, redirect_uri: REDIRECT_URI, grant_type: "authorization_code" })
     });
     const tokens = await tokenResponse.json();
-    if (!tokenResponse.ok || !tokens.access_token) return redirect(res, "error", tokens.error_description || tokens.error || "google_token_exchange_failed");
-    if (!tokens.refresh_token) return redirect(res, "error", "refresh_token_missing_revoke_old_consent_and_retry");
+    if (!tokenResponse.ok || !tokens.access_token) {
+      const reason = tokens.error_description || tokens.error || "google_token_exchange_failed";
+      console.error("YouTube OAuth Google token exchange failed:", tokenResponse.status, reason);
+      return redirect(res, "error", reason);
+    }
+    if (!tokens.refresh_token) {
+      console.error("YouTube OAuth callback failed: Google did not return a refresh token.");
+      return redirect(res, "error", "refresh_token_missing_revoke_old_consent_and_retry");
+    }
+    stage = "youtube_channel_lookup";
     const [channelResponse, profileResponse] = await Promise.all([
       fetch("https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true", { headers: { Authorization: "Bearer " + tokens.access_token } }),
       fetch("https://www.googleapis.com/oauth2/v2/userinfo", { headers: { Authorization: "Bearer " + tokens.access_token } })
@@ -30,7 +47,12 @@ async function callback(req, res) {
     const channelData = await channelResponse.json();
     const profile = await profileResponse.json().catch(() => ({}));
     const channel = channelData.items?.[0];
-    if (!channel?.id) return redirect(res, "error", channelData.error?.message || "youtube_channel_not_found");
+    if (!channel?.id) {
+      const reason = channelData.error?.message || "youtube_channel_not_found";
+      console.error("YouTube OAuth channel lookup failed:", channelResponse.status, reason);
+      return redirect(res, "error", reason);
+    }
+    stage = "save_connection";
     const encrypted = encryptRefreshToken(tokens.refresh_token);
     const now = new Date().toISOString();
     await supabaseRest("youtube_connections?on_conflict=user_id", {
@@ -42,9 +64,10 @@ async function callback(req, res) {
         scopes: SCOPES, connected_at: now, updated_at: now
       })
     });
+    console.info("YouTube OAuth connection saved successfully for channel:", channel.id);
     return redirect(res, "connected");
   } catch (error) {
-    console.error("YouTube OAuth callback failed", error);
+    console.error("YouTube OAuth callback failed at stage=" + stage, error?.message || error);
     return redirect(res, "error", error.message || "callback_failed");
   }
 }
