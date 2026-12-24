@@ -115,23 +115,40 @@
   </main>
 </div>
 <div id="youtubeUploadModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="youtubeModalTitle">
-  <div class="modal-card">
+  <div class="modal-card youtube-modal-card">
     <button type="button" class="modal-close" id="closeYoutubeModal" aria-label="Tutup">×</button>
-    <div class="eyebrow">YOUTUBE INSTRUMENT</div>
-    <h2 id="youtubeModalTitle">Buat Instrumen YouTube</h2>
-    <p class="muted" id="youtubeModalDescription">Simpan metadata dan jadwal tayang terlebih dahulu. Video tidak langsung diunggah.</p>
-    <form id="youtubeInstrumentForm">
-      <label class="field-label">Judul YouTube<input id="youtubeVideoTitle" maxlength="100" required></label>
-      <label class="field-label">Deskripsi<textarea id="youtubeVideoDescription" rows="5" maxlength="5000" placeholder="Deskripsi video..."></textarea></label>
-      <label class="field-label">Tag YouTube<input id="youtubeVideoTags" maxlength="500" placeholder="instrumental, relaxing music, background music"><small class="muted">Pisahkan setiap tag dengan koma.</small></label>
-      <label class="field-label">Thumbnail YouTube<input id="youtubeThumbnailFile" type="file" accept="image/jpeg,image/png,image/webp"><small class="muted">Otomatis memakai thumbnail produksi. Pilih gambar lain jika ingin menggantinya (JPG, PNG, WEBP).</small></label>
-      <div class="youtube-thumb-preview"><img id="youtubeThumbnailPreview" alt="Pratinjau thumbnail YouTube"><span id="youtubeThumbnailLabel">Thumbnail produksi</span></div>
-      <label class="field-label">Tanggal dan jam tayang di YouTube<input id="youtubeScheduledAt" type="datetime-local" required></label>
-      <div class="notice">Kretek hanya mengirim video dan jadwal ke YouTube setelah tombol Upload ke YouTube ditekan. YouTube yang akan menayangkan video sesuai jadwal.</div>
-      <div class="upload-progress-wrap hidden" id="youtubeUploadProgressWrap"><div class="upload-progress"><i id="youtubeUploadProgressBar"></i></div><small id="youtubeUploadProgressText">0%</small></div>
-      <div id="youtubeUploadMessage" class="message"></div>
-      <div class="modal-actions"><button type="button" class="ghost" id="cancelYoutubeUpload">Batal</button><button type="submit" class="primary" id="saveYoutubeInstrument">Simpan Instrumen</button><button type="button" class="primary" id="startYoutubeUpload" style="display:none">Upload ke YouTube →</button></div>
-    </form>
+    <header class="youtube-modal-header">
+      <div class="eyebrow">YOUTUBE INSTRUMENT</div>
+      <h2 id="youtubeModalTitle">Buat Instrumen YouTube</h2>
+      <p class="muted" id="youtubeModalDescription">Simpan metadata dan jadwal tayang terlebih dahulu. Video tidak langsung diunggah.</p>
+    </header>
+    <div class="youtube-editor-layout">
+      <section class="youtube-video-panel">
+        <div class="eyebrow">VIDEO PREVIEW</div>
+        <div class="youtube-video-frame">
+          <iframe id="youtubeDrivePreview" class="hidden" title="Pratinjau video" allow="autoplay; encrypted-media" allowfullscreen></iframe>
+          <video id="youtubeVideoPreview" class="hidden" controls playsinline></video>
+          <div id="youtubeVideoEmpty" class="youtube-video-empty">Pratinjau video belum tersedia.</div>
+        </div>
+        <h3 id="youtubePreviewTitle">Video instrumental</h3>
+        <p id="youtubePreviewMeta" class="muted"></p>
+      </section>
+      <section class="youtube-form-panel">
+        <form id="youtubeInstrumentForm">
+          <label class="field-label">Judul YouTube<input id="youtubeVideoTitle" maxlength="100" required></label>
+          <label class="field-label">Deskripsi<textarea id="youtubeVideoDescription" rows="5" maxlength="5000" placeholder="Deskripsi video..."></textarea></label>
+          <label class="field-label">Tag YouTube<input id="youtubeVideoTags" maxlength="500" placeholder="instrumental, relaxing music, background music"><small class="muted">Pisahkan setiap tag dengan koma.</small></label>
+          <label class="field-label">Thumbnail YouTube<input id="youtubeThumbnailFile" type="file" accept="image/jpeg,image/png,image/webp"><small class="muted">Otomatis memakai thumbnail produksi. Pilih gambar lain jika ingin menggantinya (JPG, PNG, WEBP).</small></label>
+          <div class="youtube-thumb-preview"><img id="youtubeThumbnailPreview" alt="Pratinjau thumbnail YouTube"><span id="youtubeThumbnailLabel">Thumbnail produksi</span></div>
+          <label class="field-label">Tanggal dan jam tayang di YouTube<input id="youtubeScheduledAt" type="datetime-local" required></label>
+          <div class="notice hidden" id="youtubeEditNotice">Catatan: perubahan ini disimpan di Kretek. Metadata video yang sudah dikirim atau dijadwalkan di YouTube tidak otomatis ikut berubah.</div>
+          <div class="notice">Kretek hanya mengirim video dan jadwal ke YouTube setelah tombol Upload ke YouTube ditekan. YouTube yang akan menayangkan video sesuai jadwal.</div>
+          <div class="upload-progress-wrap hidden" id="youtubeUploadProgressWrap"><div class="upload-progress"><i id="youtubeUploadProgressBar"></i></div><small id="youtubeUploadProgressText">0%</small></div>
+          <div id="youtubeUploadMessage" class="message"></div>
+          <div class="modal-actions"><button type="button" class="ghost" id="cancelYoutubeUpload">Batal</button><button type="submit" class="primary" id="saveYoutubeInstrument">Simpan Instrumen</button><button type="button" class="primary" id="startYoutubeUpload" style="display:none">Upload ke YouTube →</button></div>
+        </form>
+      </section>
+    </div>
   </div>
 </div>
 <div id="toast" class="toast"></div>
