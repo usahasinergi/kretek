@@ -276,6 +276,8 @@ let stopping = false;
 process.on("SIGTERM", () => { stopping = true; });
 process.on("SIGINT", () => { stopping = true; });
 
+const SECRET_FINGERPRINT = crypto.createHmac("sha256", SERVER_SECRET).update("kretek:diagnostic-fingerprint:v1").digest("hex").slice(0, 16);
+console.log("KRETEK encryption diagnostic fingerprint:", SECRET_FINGERPRINT);
 console.log("KRETEK YouTube upload worker started:", WORKER_ID);
 while (!stopping) {
   try {
