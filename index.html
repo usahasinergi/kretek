@@ -113,7 +113,7 @@
                 <form id="youtubeInstrumentForm">
                   <label class="field-label">YouTube Title<input id="youtubeVideoTitle" maxlength="100" required></label>
                   <label class="field-label">Description<textarea id="youtubeVideoDescription" rows="5" maxlength="5000" placeholder="Describe the music, mood, and listening experience..."></textarea></label>
-                  <label class="field-label">YouTube Tags<input id="youtubeVideoTags" maxlength="500" placeholder="instrumental, relaxing music, background music"><small class="muted">Separate tags with commas.</small></label>
+                  <label class="field-label">YouTube Tags<input id="youtubeVideoTags" maxlength="500" placeholder="instrumental, relaxing music, background music"><small class="muted">Separate tags with commas. Maximum 500 characters. <span id="youtubeTagsCount">0/500 characters</span></small></label>
                   <label class="field-label">YouTube Publishing Date and Time<input id="youtubeScheduledAt" type="datetime-local" required></label>
                   <div class="notice hidden" id="youtubeEditNotice">Note: Changes are saved in Kretek. Metadata for videos already uploaded or scheduled on YouTube will not be updated automatically.</div>
                   <div class="notice">The video will only be sent to YouTube after you click Upload to YouTube.</div>
