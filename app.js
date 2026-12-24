@@ -22,7 +22,7 @@ async function loadRailwayUsage(){
   try{
     const {data:{session}}=await client.auth.getSession();
     if(!session?.access_token)throw new Error("Sesi login tidak tersedia.");
-    const response=await fetch("/api/railway-usage",{headers:{Authorization:"Bearer "+session.access_token}});
+    const response=await fetch("/api/youtube?action=railway-usage",{headers:{Authorization:"Bearer "+session.access_token}});
     const data=await response.json().catch(()=>({}));
     if(!response.ok)throw new Error(data.error||"Data Railway belum dapat dimuat.");
     $("railwayCredit").textContent=data.creditBalance!=null?"$"+Number(data.creditBalance).toFixed(2):"—";
