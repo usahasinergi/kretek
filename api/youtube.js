@@ -222,7 +222,8 @@ async function railwayUsage(req, res) {
         body: JSON.stringify({ query: 'query CustomerFields($name: String!) { __type(name: $name) { fields { name type { kind name ofType { kind name ofType { kind name } } } } } }', variables: { name: customerType } })
       }).then(response => response.json());
       const candidates = ["creditBalance", "currentUsage", "remainingUsageCreditBalance", "appliedCredits"];
-      const fields = (typeResult.data?.__type?.fields || []).filter(field => candidates.includes(field.name) && ["SCALAR", "ENUM"].includes(field.type?.kind));
+      const namedKind = type => { let current = type; while (current && (current.kind === "NON_NULL" || current.kind === "LIST")) current = current.ofType; return current?.kind || null; };
+      const fields = (typeResult.data?.__type?.fields || []).filter(field => candidates.includes(field.name) && ["SCALAR", "ENUM"].includes(namedKind(field.type)));
       if (fields.length) {
         const selection = fields.map(field => field.name).join(" ");
         const customerData = await fetch("https://backboard.railway.com/graphql/v2", {
@@ -252,7 +253,8 @@ async function railwayUsage(req, res) {
     disk: pick("DISK_USAGE_GB"),
     creditNote: billing.creditBalance != null ? "Saldo kredit Railway." : "Saldo kredit tidak tersedia dari API ini.",
     billNote: billing.currentUsage != null ? "Pemakaian biaya saat ini menurut Railway." : "Tagihan berjalan belum tersedia dari API ini.",
-    resourceNote: "CPU dan RAM adalah estimasi resource proyek.",
+    workerCostNote: "Biaya khusus worker tidak disediakan sebagai angka terpisah oleh endpoint estimasi ini.",
+    resourceNote: "CPU dalam core dan RAM dalam GB (estimasi Railway).",
     message: "Data resource Railway berhasil dimuat.",
     updatedAt: new Date().toISOString()
   });
