@@ -242,8 +242,8 @@ async function railwayUsage(req, res) {
   };
   return json(res, 200, {
     configured: true,
-    creditBalance: Number.isFinite(Number(billing.creditBalance)) ? Number(billing.creditBalance) : null,
-    currentBill: Number.isFinite(Number(billing.currentUsage)) ? Number(billing.currentUsage) : null,
+    creditBalance: billing.creditBalance != null && Number.isFinite(Number(billing.creditBalance)) ? Number(billing.creditBalance) : null,
+    currentBill: billing.currentUsage != null && Number.isFinite(Number(billing.currentUsage)) ? Number(billing.currentUsage) : null,
     workerCost: null,
     cpu: pick("CPU_USAGE"),
     memory: pick("MEMORY_USAGE_GB"),
