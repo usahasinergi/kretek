@@ -85,14 +85,14 @@
       <div class="table-wrap"><table><thead><tr><th>Nama proyek</th><th>Durasi</th><th>Progress</th><th>Status</th><th>Dibuat</th></tr></thead><tbody id="queueRows"><tr><td colspan="5" class="empty">Antrean masih kosong.</td></tr></tbody></table></div>
     </section>
     <section id="page-finished" class="page">
-      <div class="page-intro"><div class="eyebrow">YOUR LIBRARY</div><h1>Finished Videos</h1><p class="muted">Select a video on the left to open its YouTube details in the panel on the right.</p></div>
+      <div class="page-intro"><div class="eyebrow">PUSTAKA VIDEO</div><h1>Video Jadi</h1><p class="muted">Pilih video di sebelah kiri untuk melihat pratinjau dan mengatur detail YouTube di panel sebelah kanan.</p></div>
       <div id="finishedGrid" class="finished-workspace">
         <section class="finished-library-panel">
-          <div class="finished-panel-heading"><div><h3>Video Library</h3><p class="muted">Pilih video untuk membuat atau mengedit instrumen YouTube.</p></div><span class="finished-count" id="finishedCount">0</span></div>
+          <div class="finished-panel-heading"><div><h3>Daftar Video</h3><p class="muted">Pilih video untuk membuat atau mengedit instrumen YouTube.</p></div><span class="finished-count" id="finishedCount">0</span></div>
           <div id="finishedList" class="finished-list"><div class="empty-card">Memuat video...</div></div>
         </section>
         <section class="finished-preview-panel">
-          <div id="youtubeEditorEmpty" class="editor-empty-state"><div class="empty-visual">▶</div><h3>Pilih video untuk mulai</h3><p>Choose a video from the library to preview it and manage its YouTube details here.</p></div>
+          <div id="youtubeEditorEmpty" class="editor-empty-state"><div class="empty-visual">▶</div><h3>Pilih video untuk mulai</h3><p>Pilih video dari daftar untuk melihat pratinjau dan mengatur detail YouTube.</p></div>
           <div id="youtubeEditorContent" class="hidden">
             <div class="finished-editor-layout">
               <section class="youtube-video-panel">
@@ -100,26 +100,26 @@
                 <div class="youtube-video-frame">
                   <iframe id="youtubeDrivePreview" class="hidden" title="Pratinjau video" allow="autoplay; encrypted-media" allowfullscreen></iframe>
                   <video id="youtubeVideoPreview" class="hidden" controls playsinline></video>
-                  <div id="youtubeVideoEmpty" class="youtube-video-empty">Video preview is not available.</div>
+                  <div id="youtubeVideoEmpty" class="youtube-video-empty">Pratinjau video tidak tersedia.</div>
                 </div>
                 <div class="finished-thumb-editor">
-                  <b>YouTube Thumbnail</b>
-                  <div class="youtube-thumb-preview"><img id="youtubeThumbnailPreview" alt="Pratinjau thumbnail YouTube"><span id="youtubeThumbnailLabel">Production thumbnail</span></div>
-                  <label class="field-label">Replace Thumbnail<input id="youtubeThumbnailFile" type="file" accept="image/jpeg,image/png,image/webp"><small class="muted">JPG, PNG, WEBP · 2 MB maximum.</small></label>
+                  <b>Thumbnail YouTube</b>
+                  <div class="youtube-thumb-preview"><img id="youtubeThumbnailPreview" alt="Pratinjau thumbnail YouTube"><span id="youtubeThumbnailLabel">Thumbnail produksi</span></div>
+                  <label class="field-label">Ganti Thumbnail<input id="youtubeThumbnailFile" type="file" accept="image/jpeg,image/png,image/webp"><small class="muted">JPG, PNG, WEBP · maksimal 2 MB.</small></label>
                 </div>
               </section>
               <section class="youtube-form-panel">
-                <header class="youtube-form-heading"><div class="eyebrow">YOUTUBE DETAILS</div><h2 id="youtubeModalTitle">Create YouTube Details</h2><p class="muted" id="youtubeModalDescription">Manage this video's metadata.</p></header>
+                <header class="youtube-form-heading"><div class="eyebrow">DETAIL YOUTUBE</div><h2 id="youtubeModalTitle">Buat Detail YouTube</h2><p class="muted" id="youtubeModalDeskripsi">Atur informasi dan jadwal publikasi video ini.</p></header>
                 <form id="youtubeInstrumentForm">
-                  <label class="field-label">YouTube Title<input id="youtubeVideoTitle" maxlength="100" required></label>
-                  <label class="field-label">Description<textarea id="youtubeVideoDescription" rows="5" maxlength="5000" placeholder="Describe the music, mood, and listening experience..."></textarea></label>
-                  <label class="field-label">YouTube Tags<input id="youtubeVideoTags" maxlength="500" placeholder="instrumental, relaxing music, background music"><small class="muted">Separate tags with commas. Maximum 500 characters. <span id="youtubeTagsCount">0/500 characters</span></small></label>
-                  <label class="field-label">YouTube Publishing Date and Time<input id="youtubeScheduledAt" type="datetime-local" required></label>
-                  <div class="notice hidden" id="youtubeEditNotice">Note: Changes are saved in Kretek. Metadata for videos already uploaded or scheduled on YouTube will not be updated automatically.</div>
-                  <div class="notice">The video will only be sent to YouTube after you click Upload to YouTube.</div>
+                  <label class="field-label">Judul YouTube<input id="youtubeVideoTitle" maxlength="100" required></label>
+                  <label class="field-label">Deskripsi<textarea id="youtubeVideoDeskripsi" rows="5" maxlength="5000" placeholder="Describe the music, mood, and listening experience..."></textarea></label>
+                  <label class="field-label">Tag YouTube<input id="youtubeVideoTags" maxlength="500" placeholder="instrumental music, relaxing instrumental music, piano instrumental"><small class="muted">Pisahkan setiap tag dengan koma. Maksimal 500 karakter. <span id="youtubeTagsCount">0/500 characters</span></small></label>
+                  <label class="field-label">Tanggal dan Waktu Publikasi YouTube<input id="youtubeScheduledAt" type="datetime-local" required></label>
+                  <div class="notice hidden" id="youtubeEditNotice">Catatan: Perubahan disimpan di Kretek. Informasi video yang sudah diunggah atau dijadwalkan di YouTube tidak akan diperbarui secara otomatis.</div>
+                  <div class="notice">Video hanya akan dikirim ke YouTube setelah Anda menekan tombol Unggah ke YouTube.</div>
                   <div class="upload-progress-wrap hidden" id="youtubeUploadProgressWrap"><div class="upload-progress"><i id="youtubeUploadProgressBar"></i></div><small id="youtubeUploadProgressText">0%</small></div>
                   <div id="youtubeUploadMessage" class="message"></div>
-                  <div class="finished-editor-actions"><button type="button" class="ghost" id="cancelYoutubeUpload">Close Editor</button><button type="submit" class="primary" id="saveYoutubeInstrument">Save Details</button><button type="button" class="primary" id="startYoutubeUpload" style="display:none">Upload to YouTube →</button></div>
+                  <div class="finished-editor-actions"><button type="button" class="ghost" id="cancelYoutubeUpload">Tutup Editor</button><button type="submit" class="primary" id="saveYoutubeInstrument">Simpan Detail</button><button type="button" class="primary" id="startYoutubeUpload" style="display:none">Unggah ke YouTube →</button></div>
                 </form>
               </section>
             </div>
