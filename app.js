@@ -8,12 +8,42 @@ const fmtDate = (value) => new Date(value).toLocaleString("id-ID",{dateStyle:"me
 const fmtDuration = (seconds) => { if(!seconds) return "—"; const h=Math.floor(seconds/3600),m=Math.floor(seconds%3600/60); return h ? h+"j "+m+"m" : m+" menit"; };
 function toast(message){const el=$("toast");el.textContent=message;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2800)}
 function setAuthMessage(message,isError=false){$("authMessage").textContent=message;$("authMessage").style.color=isError?"#f18a8a":"#f0c58b"}
-function showApp(user){currentUser=user;$("authView").classList.add("hidden");$("appView").classList.remove("hidden");$("userEmail").textContent=user.email;$("settingsEmail").textContent=user.email;$("userAvatar").textContent=(user.email||"K").slice(0,1).toUpperCase();loadJobs();loadDriveStatus();loadYoutubeStatus()}
+function showApp(user){currentUser=user;$("authView").classList.add("hidden");$("appView").classList.remove("hidden");$("userEmail").textContent=user.email;$("settingsEmail").textContent=user.email;$("userAvatar").textContent=(user.email||"K").slice(0,1).toUpperCase();loadJobs();loadDriveStatus();loadYoutubeStatus();loadRailwayUsage()}
 function showAuth(){$("appView").classList.add("hidden");$("authView").classList.remove("hidden")}
 $("authToggle").addEventListener("click",()=>{signupMode=!signupMode;$("authSubmit").textContent=signupMode?"Buat Akun":"Masuk";$("authToggle").textContent=signupMode?"Sudah punya akun? Masuk":"Belum punya akun? Daftar";$("authPassword").autocomplete=signupMode?"new-password":"current-password";setAuthMessage("")});
 $("authForm").addEventListener("submit",async(e)=>{e.preventDefault();const email=$("authEmail").value.trim(),password=$("authPassword").value;$("authSubmit").disabled=true;try{const result=signupMode?await client.auth.signUp({email,password}):await client.auth.signInWithPassword({email,password});if(result.error)throw result.error;if(signupMode&&!result.data.session){setAuthMessage("Akun dibuat. Periksa email untuk konfirmasi sebelum masuk.");}else if(result.data.user)showApp(result.data.user)}catch(err){setAuthMessage(err.message||"Tidak dapat memproses akun.",true)}finally{$("authSubmit").disabled=false}});
 async function signOut(){await client.auth.signOut();currentUser=null;jobs=[];showAuth()}
 $("signOut").onclick=signOut;$("settingsSignOut").onclick=signOut;
+async function loadRailwayUsage(){
+  const status=$("railwayUsageStatus"),refresh=$("railwayRefresh");
+  if(!currentUser||!status)return;
+  if(refresh)refresh.disabled=true;
+  status.textContent="Mengambil data Railway…";
+  try{
+    const {data:{session}}=await client.auth.getSession();
+    if(!session?.access_token)throw new Error("Sesi login tidak tersedia.");
+    const response=await fetch("/api/railway-usage",{headers:{Authorization:"Bearer "+session.access_token}});
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(data.error||"Data Railway belum dapat dimuat.");
+    $("railwayCredit").textContent=data.creditBalance!=null?"$"+Number(data.creditBalance).toFixed(2):"—";
+    $("railwayBill").textContent=data.currentBill!=null?"$"+Number(data.currentBill).toFixed(2):"—";
+    $("railwayWorkerCost").textContent=data.workerCost!=null?"$"+Number(data.workerCost).toFixed(3):"—";
+    $("railwayResources").textContent=data.cpu!=null||data.memory!=null?(data.cpu??"—")+" / "+(data.memory??"—"):"—";
+    $("railwayCreditNote").textContent=data.creditNote||"Saldo belum diberikan oleh API.";
+    $("railwayBillNote").textContent=data.billNote||"Tagihan belum diberikan oleh API.";
+    $("railwayResourcesNote").textContent=data.resourceNote||"Pemakaian resource worker";
+    status.textContent=data.message||"Data Railway berhasil diperbarui.";
+    $("railwayUpdatedAt").textContent=data.updatedAt?"Diperbarui "+new Date(data.updatedAt).toLocaleString("id-ID"):"";
+  }catch(error){
+    $("railwayCredit").textContent="—";$("railwayBill").textContent="—";$("railwayWorkerCost").textContent="—";$("railwayResources").textContent="—";
+    $("railwayCreditNote").textContent="Saldo tidak ditampilkan jika belum terverifikasi.";
+    $("railwayBillNote").textContent="Menunggu koneksi API Railway.";
+    status.textContent=error.message||"Data Railway belum tersedia.";
+    $("railwayUpdatedAt").textContent="";
+  }finally{if(refresh)refresh.disabled=false;}
+}
+$("railwayRefresh")?.addEventListener("click",loadRailwayUsage);
+
 client.auth.onAuthStateChange((_event,session)=>{if(session?.user&&!currentUser)showApp(session.user);else if(!session?.user&&currentUser){currentUser=null;showAuth()}});
 let queueRefreshTimer=null;
 function navigate(page){document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id==="page-"+page));document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.page===page));const names={dashboard:"Dashboard",production:"Produksi",queue:"Antrean Produksi",finished:"Video Jadi",settings:"Pengaturan"};$("pageTitle").textContent=names[page];$("pageCrumb").textContent=names[page];if(queueRefreshTimer){clearInterval(queueRefreshTimer);queueRefreshTimer=null;}if(page!=="production")loadJobs();if(page==="queue"){refreshQueueSilently();queueRefreshTimer=setInterval(refreshQueueSilently,15000);}}
