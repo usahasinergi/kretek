@@ -4,7 +4,7 @@ const SUPABASE_URL = (process.env.SUPABASE_URL || "").replace(/\/$/, "");
 const PUBLISHABLE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY || "";
 const SECRET_KEY = process.env.SUPABASE_SECRET_KEY || "";
 const SERVER_SECRET = process.env.KRETEK_SERVER_SECRET || "";
-const REDIRECT_URI = process.env.YOUTUBE_REDIRECT_URI || "https://kretek.vercel.app/api/youtube";
+const REDIRECT_URI = process.env.GOOGLE_REDIRECT_URI || "https://kretek.vercel.app/api/google-drive/callback";
 
 function json(res, status, body) {
   res.status(status).setHeader("Content-Type", "application/json; charset=utf-8");
