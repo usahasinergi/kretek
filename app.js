@@ -72,8 +72,10 @@ function renderJobs(){
     return `<article class="finished-library-row ${j.id===activeYoutubeJobId?"active":""}" data-finished-id="${escapeHtml(j.id)}">
       <div class="finished-library-thumb"><span>▶</span></div>
       <div class="finished-library-copy"><b>${escapeHtml(j.title)}</b><small>${j.duration_hours} hours · ${date}</small><small class="finished-library-status">${state}</small></div>
-      <button type="button" class="finished-select-btn" data-youtube-job="${escapeHtml(j.id)}">${instrument?"Edit YouTube Details":"Create YouTube Details"}</button>
-      <button type="button" class="finished-delete-btn" data-delete-finished="${escapeHtml(j.id)}" aria-label="Hapus video">🗑</button>
+      <div class="finished-library-actions">
+        <button type="button" class="finished-select-btn" data-youtube-job="${escapeHtml(j.id)}">${instrument?"Edit Instrument YT":"Buat Instrument YT"}</button>
+        <button type="button" class="finished-delete-btn" data-delete-finished="${escapeHtml(j.id)}">🗑 Hapus Video &amp; Semua File</button>
+      </div>
     </article>`;
   }).join("");
   (async()=>{
@@ -227,11 +229,11 @@ async function openYoutubeEditor(jobId){
   activeYoutubeJobId=jobId;
   $("youtubeEditorEmpty").classList.add("hidden");
   $("youtubeEditorContent").classList.remove("hidden");
-  $("youtubeModalTitle").textContent=instrument?"Edit YouTube Details":"Create YouTube Details";
+  $("youtubeModalTitle").textContent=instrument?"Edit Instrument YT":"Buat Instrument YT";
   $("youtubeModalDescription").textContent="Manage this video's metadata and publishing schedule here.";
-  $("youtubeVideoTitle").value=instrument?.title||job.title||"";
+  $("youtubeVideoTitle").value=instrument?.title||("Instrumental Music | "+(job.title||"Relaxing Background Music"));
   $("youtubeVideoDescription").value=instrument?.description||("Instrumental video: "+(job.title||"")+"\n\nEnjoy this instrumental music for focus, relaxation, and everyday activities.");
-  $("youtubeVideoTags").value=(instrument?.tags||[]).join(", ");
+  $("youtubeVideoTags").value=(instrument?.tags?.length?instrument.tags:["instrumental music","relaxing music","background music","peaceful music","study music","sleep music"]).join(", ");
   $("youtubeScheduledAt").value=toLocalDateTime(instrument?.scheduled_at);
   $("youtubePreviewTitle").textContent=job.title||"Instrumental video";
   $("youtubePreviewMeta").textContent=(job.duration_hours||"—")+" hours · "+fmtDate(job.completed_at||job.created_at);
@@ -284,7 +286,7 @@ $("finishedGrid").addEventListener("click",async event=>{
     if(!job)return;
     const confirmed=confirm("HAPUS VIDEO INI BESERTA SEMUA FILE TERKAIT?\n\nVideo hasil render, musik, video latar, thumbnail, instrumen, dan data proyek akan dihapus dari Kretek/Google Drive.\n\nVideo yang sudah diunggah ke YouTube TIDAK akan dihapus. Tindakan ini tidak dapat dibatalkan.");
     if(!confirmed)return;
-    deleteButton.disabled=true;deleteButton.textContent="Menghapus semua file...";
+    deleteButton.disabled=true;deleteButton.textContent="Deleting files...";
     try{
       const result=await driveApi("/api/delete-finished","POST",{jobId});
       toast("Video dan "+(result.deletedDriveFiles||0)+" file Google Drive berhasil dihapus");
