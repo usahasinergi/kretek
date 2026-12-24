@@ -231,7 +231,7 @@ async function openYoutubeEditor(jobId){
   $("youtubeEditorContent").classList.remove("hidden");
   $("youtubeModalTitle").textContent=instrument?"Edit Instrument YT":"Buat Instrument YT";
   $("youtubeModalDescription").textContent="Manage this video's metadata and publishing schedule here.";
-  $("youtubeVideoTitle").value=instrument?.title||("Instrumental Music | "+(job.title||"Relaxing Background Music"));
+  $("youtubeVideoTitle").value=instrument?.title||"Relaxing Instrumental Music | Peaceful Background Music";
   $("youtubeVideoDescription").value=instrument?.description||("Instrumental video: "+(job.title||"")+"\n\nEnjoy this instrumental music for focus, relaxation, and everyday activities.");
   $("youtubeVideoTags").value=(instrument?.tags?.length?instrument.tags:["instrumental music","relaxing music","background music","peaceful music","study music","sleep music"]).join(", ");
   $("youtubeScheduledAt").value=toLocalDateTime(instrument?.scheduled_at);
