@@ -5,6 +5,8 @@ const PUBLISHABLE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY || "";
 const SECRET_KEY = process.env.SUPABASE_SECRET_KEY || "";
 const SERVER_SECRET = process.env.KRETEK_SERVER_SECRET || "";
 const REDIRECT_URI = process.env.GOOGLE_REDIRECT_URI || "https://kretek.vercel.app/api/google-drive/callback";
+const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || process.env.YOUTUBE_CLIENT_ID || "";
+const GOOGLE_CLIENT_SECRET = process.env.YOUTUBE_CLIENT_SECRET || process.env.GOOGLE_CLIENT_SECRET || "";
 
 function json(res, status, body) {
   res.status(status).setHeader("Content-Type", "application/json; charset=utf-8");
@@ -13,7 +15,7 @@ function json(res, status, body) {
 }
 function configOk() {
   return SUPABASE_URL && PUBLISHABLE_KEY && SECRET_KEY && SERVER_SECRET.length >= 32 &&
-    process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET;
+    GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET;
 }
 function keyFor(label) {
   if (!SERVER_SECRET) throw new Error("KRETEK_SERVER_SECRET belum diatur di Vercel.");
@@ -84,7 +86,7 @@ async function getDriveAccessToken(userId) {
   const response = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
-      client_id: process.env.GOOGLE_CLIENT_ID, client_secret: process.env.GOOGLE_CLIENT_SECRET,
+      client_id: GOOGLE_CLIENT_ID, client_secret: GOOGLE_CLIENT_SECRET,
       refresh_token: refreshToken, grant_type: "refresh_token"
     })
   });
