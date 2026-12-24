@@ -237,7 +237,7 @@ async function openYoutubeEditor(jobId){
   $("youtubeModalDescription").textContent="Manage this video's metadata and publishing schedule here.";
   $("youtubeVideoTitle").value=instrument?.title||"Relaxing Instrumental Music | Peaceful Background Music";
   $("youtubeVideoDescription").value=instrument?.description||("Welcome! In this video, you’ll enjoy a collection of instrumental music featuring beautiful melodies and carefully arranged sounds. Whether you love peaceful tunes, emotional melodies, or relaxing instrumental compositions, this music is here for you to enjoy.\n\n🎧 Listen, relax, and enjoy the music.\n\nIf you enjoy this video, please support the channel:\n👍 LIKE this video to show your support.\n🔔 SUBSCRIBE and turn on notifications so you don’t miss new instrumental music.\n💬 COMMENT below and tell us what you think, or share what kind of instrumental music you would like to hear next.\n\nThank you for listening and being part of this channel!\n\nTrack: "+(job.title||"Instrumental Music"));
-  $("youtubeVideoTags").value=(instrument?.tags?.length?instrument.tags:DEFAULT_YOUTUBE_TAGS;
+  $("youtubeVideoTags").value=instrument?.tags?.length?instrument.tags:DEFAULT_YOUTUBE_TAGS;
   $("youtubeScheduledAt").value=toLocalDateTime(instrument?.scheduled_at);
   $("youtubePreviewTitle").textContent=job.title||"Instrumental video";
   $("youtubePreviewMeta").textContent=(job.duration_hours||"—")+" hours · "+fmtDate(job.completed_at||job.created_at);
