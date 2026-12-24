@@ -59,7 +59,7 @@ function renderJobs(){
   if(!grid)return;
   const list=$("finishedList");
   if(!finished.length){
-    list.innerHTML='<div class="empty-card"><div class="empty-visual">▶</div><b>Belum ada video jadi</b><p>Video yang selesai dirender akan tersimpan dan tampil di sini.</p></div>';
+    list.innerHTML='<div class="empty-card"><div class="empty-visual">▶</div><b>No finished videos yet</b><p>Completed videos will appear here.</p></div>';
     $("youtubeEditorEmpty").classList.remove("hidden");$("youtubeEditorContent").classList.add("hidden");
     activeYoutubeJobId=null;
     return;
