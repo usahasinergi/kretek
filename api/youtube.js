@@ -163,8 +163,75 @@ async function uploadStatus(req, res) {
   });
 }
 
+
+async function railwayUsage(req, res) {
+  if (req.method !== "GET") return json(res, 405, { error: "Metode tidak diizinkan." });
+  await requireUser(req);
+  if (!process.env.RAILWAY_API_TOKEN) {
+    return json(res, 503, { configured: false, error: "Koneksi Railway belum dikonfigurasi. Tambahkan RAILWAY_API_TOKEN sebagai Secret di Vercel." });
+  }
+  const query = `query EstimatedUsageForWorkspace(
+    $measurements: [MetricMeasurement!]!,
+    $workspaceId: String!,
+    $includeDeleted: Boolean
+  ) {
+    estimatedUsage(
+      measurements: $measurements,
+      workspaceId: $workspaceId,
+      includeDeleted: $includeDeleted
+    ) {
+      measurement
+      estimatedValue
+      projectId
+    }
+  }`;
+  const response = await fetch("https://backboard.railway.com/graphql/v2", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + process.env.RAILWAY_API_TOKEN, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      query,
+      variables: {
+        workspaceId: "de236200-7dba-4b2a-a00a-23b1f3c5c18f",
+        includeDeleted: false,
+        measurements: ["CPU_USAGE", "MEMORY_USAGE_GB", "NETWORK_RX_GB", "NETWORK_TX_GB", "DISK_USAGE_GB"]
+      }
+    })
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok || result.errors?.length) {
+    console.error("Railway GraphQL error:", result.errors?.[0]?.message || response.status);
+    return json(res, 502, { error: "Railway menolak permintaan data. Periksa token dan izin workspace." });
+  }
+  const rows = Array.isArray(result.data?.estimatedUsage) ? result.data.estimatedUsage : [];
+  const projectRows = rows.filter(row => row.projectId === "35321563-6d78-4ac5-95ca-f8725c3b67e9");
+  const pick = name => {
+    const row = projectRows.find(item => item.measurement === name);
+    return row && Number.isFinite(Number(row.estimatedValue)) ? Number(row.estimatedValue) : null;
+  };
+  return json(res, 200, {
+    configured: true,
+    creditBalance: null,
+    currentBill: null,
+    workerCost: null,
+    cpu: pick("CPU_USAGE"),
+    memory: pick("MEMORY_USAGE_GB"),
+    networkIn: pick("NETWORK_RX_GB"),
+    networkOut: pick("NETWORK_TX_GB"),
+    disk: pick("DISK_USAGE_GB"),
+    creditNote: "Saldo kredit menunggu integrasi data billing Railway.",
+    billNote: "Tagihan belum dihitung dari estimasi resource.",
+    resourceNote: "CPU dan RAM adalah estimasi resource proyek.",
+    message: "Data resource Railway berhasil dimuat.",
+    updatedAt: new Date().toISOString()
+  });
+}
+
 module.exports = async function handler(req, res) {
   const action = typeof req.query.action === "string" ? req.query.action : "";
+  if (action === "railway-usage") {
+    try { return await railwayUsage(req, res); }
+    catch (error) { console.error("Railway usage API error:", error.message); return json(res, error.statusCode || 500, { error: error.statusCode === 401 ? error.message : "Data Railway gagal dimuat." }); }
+  }
   if (!configOk()) {
     if (action === "callback") return redirect(res, "error", "youtube_configuration_missing");
     return json(res, 503, { error: "Konfigurasi koneksi YouTube belum lengkap." });
