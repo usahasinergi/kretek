@@ -60,3 +60,21 @@
 .auth-brand{width:250px;left:42px;top:34px}
 .auth-brand .brand-logo{max-width:250px}
 @media(max-width:700px){.auth-brand{left:22px;top:22px;width:210px}.auth-brand .brand-logo{max-width:210px}.brand-logo{max-width:190px}}
+
+
+/* YouTube editor: video kiri, metadata instrumen kanan */
+.youtube-modal-card{width:min(1180px,96vw);max-height:92vh;padding:30px}
+.youtube-modal-header{padding-right:35px;margin-bottom:22px}
+.youtube-modal-header h2{margin-top:7px}
+.youtube-editor-layout{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(380px,.95fr);gap:24px;align-items:start}
+.youtube-video-panel{position:sticky;top:0;min-width:0}
+.youtube-video-frame{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;border:1px solid var(--line);border-radius:12px;background:#090d14}
+.youtube-video-frame iframe,.youtube-video-frame video{display:block;width:100%;height:100%;border:0;object-fit:contain;background:#000}
+.youtube-video-empty{position:absolute;inset:0;display:grid;place-items:center;padding:20px;color:var(--muted);font-size:12px;text-align:center}
+.youtube-video-panel h3{margin:15px 0 5px;font:700 16px Manrope;overflow-wrap:anywhere}
+.youtube-video-panel p{margin:0}
+.youtube-form-panel{min-width:0;max-height:calc(92vh - 150px);overflow:auto;padding-right:5px}
+.youtube-form-panel .field-label:first-child{margin-top:0}
+.youtube-form-panel .modal-actions{position:sticky;bottom:0;padding:12px 0 2px;background:#171c28}
+@media(max-width:850px){.youtube-modal-card{width:min(680px,96vw)}.youtube-editor-layout{grid-template-columns:1fr}.youtube-video-panel{position:static}.youtube-form-panel{max-height:none;overflow:visible}}
+@media(max-width:600px){.youtube-modal-card{padding:22px 18px}.youtube-editor-layout{gap:15px}.youtube-form-panel .modal-actions{flex-direction:column-reverse}.youtube-form-panel .modal-actions button{width:100%}}
